@@ -1,7 +1,7 @@
 /-
   Projective157_Base.lean
   Модуль 2а: Z/157 как циклическая группа на чистом Nat.
-  Pure Lean 4 (Init only, zero Mathlib, zero sorry).
+  Pure Lean 4 (Init only, zero Mathlib, complete proofs).
   Программа MagmaProjective: проективные порядки в магме.
 
   Проверено вычислением: 5 — примитивный корень порядка 156;
