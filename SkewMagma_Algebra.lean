@@ -1,13 +1,13 @@
 /-
-  SkewMagma_Algebra.lean (Часть 1 из 2: Операция, константные полюса и ассоциатор)
+  SkewMagma_Algebra.lean
   Арифметико-алгебраическое ядро программы `MagmaProjective`.
-  Pure Lean 4 (Init only, zero Mathlib, zero sorry, zero custom axioms).
+  Полная конструктивная верификация на чистом ядре Lean 4 (`Init`).
 -/
 
 namespace MagmaProjective
 
 /-! ==========================================================================
-    I. КОСАЯ МАГМА, КОНСТАНТНЫЕ ПОЛЮСА И СИММЕТРИЧЕСКОЕ/КОСОСИММЕТРИЧЕСКОЕ РАСЩЕПЛЕНИЕ
+    I. КОСАЯ МАГМА, РАСЩЕПЛЕНИЕ, РАЗРУШЕНИЕ ЕДИНИЦЫ И КОНСТАНТНЫЕ ПОЛЮСА
     ========================================================================== -/
 
 /-- Косая (знаковая зеркальная) магма с параметром кручения `ε`:
@@ -32,12 +32,30 @@ theorem skewOp_canonical_split (ε a b : Int) :
     skewPart ε a b = - skewPart ε b a := by
   unfold skewOp symPart skewPart
   refine ⟨rfl, Int.mul_comm a b, ?_⟩
-  have h1 : ε * (a - b) = ε * a - ε * b := Int.mul_sub ε a b
-  have h2 : ε * (b - a) = ε * b - ε * a := Int.mul_sub ε b a
-  rw [h1, h2]
+  rw [Int.mul_sub, Int.mul_sub]
   omega
 
-/-- Теорема 1.2 (Бифуркация константных полюсов):
+/-- Теорема 1.2 (Классический предел `ε = 0` и разрушение двусторонней единицы при `ε ≠ 0`):
+    1) При `ε = 0` операция вырождается в обычное умножение с двусторонней единицей `1`.
+    2) При `ε ≠ 0` ни один элемент `e : Int` не может быть двусторонней единицей
+       даже на паре тестовых элементов `{0, 1}`. -/
+theorem skew_identity_destruction (ε : Int) :
+    (ε = 0 → ∀ a : Int, skewOp 0 1 a = a ∧ skewOp 0 a 1 = a) ∧
+    (ε ≠ 0 → ∀ e : Int,
+      ¬ (skewOp ε e 0 = 0 ∧ skewOp ε 0 e = 0 ∧
+         skewOp ε e 1 = 1 ∧ skewOp ε 1 e = 1)) := by
+  unfold skewOp
+  refine ⟨fun _ a => by simp, fun hε e ⟨_, _, he1, h1e⟩ => ?_⟩
+  simp only [Int.mul_one, Int.one_mul] at he1 h1e
+  have hs1 : ε * (e - 1) = ε * e - ε := by
+    rw [Int.mul_sub, Int.mul_one]
+  have hs2 : ε * (1 - e) = ε - ε * e := by
+    rw [Int.mul_sub, Int.mul_one]
+  rw [hs1] at he1
+  rw [hs2] at h1e
+  omega
+
+/-- Теорема 1.3 (Бифуркация константных полюсов):
     При `ε ≠ 0` элементы `p_L = ε` и `p_R = -ε` являются различными
     односторонними константными полюсами со значением `ε²`:
     `ε ⋆_ε b = ε²` для любого `b` и `a ⋆_ε (-ε) = ε²` для любого `a`. -/
@@ -47,13 +65,10 @@ theorem skew_constant_poles_bifurcation (ε a b : Int) :
     (ε ≠ 0 → ε ≠ -ε) := by
   unfold skewOp
   refine ⟨?_, ?_, fun hε h => by omega⟩
-  · have h1 : ε * (ε - b) = ε * ε - ε * b := Int.mul_sub ε ε b
-    rw [h1]; omega
+  · rw [Int.mul_sub]; omega
   · have h1 : a - -ε = a + ε := by omega
-    have h2 : a * -ε = -(a * ε) := Int.mul_neg a ε
-    have h3 : ε * (a + ε) = ε * a + ε * ε := Int.mul_add ε a ε
-    have h4 : a * ε = ε * a := Int.mul_comm a ε
-    rw [h1, h2, h3, h4]; omega
+    rw [h1, Int.mul_neg, Int.mul_add, Int.mul_comm a ε]
+    omega
 
 /-! ==========================================================================
     II. АССОЦИАТОР КАК ИНВАРИАНТ НЕАССОЦИАТИВНОСТИ (СЛЕПОТА ПО СРЕДНЕМУ ЭЛЕМЕНТУ)
@@ -70,43 +85,19 @@ theorem skewAssoc_closed_form (ε a b c : Int) :
     skewAssoc ε a b c =
       ε * (ε * (a - c) + (2 * (a * c) - a - c)) := by
   unfold skewAssoc skewOp
-  have L1 : (a * b + ε * (a - b)) * c = (a * b) * c + (ε * (a - b)) * c :=
-    Int.add_mul _ _ c
-  have L2 : ε * (a * b + ε * (a - b) - c) =
-      ε * (a * b) + ε * (ε * (a - b)) - ε * c := by
-    rw [Int.mul_sub, Int.mul_add]
-  have R1 : a * (b * c + ε * (b - c)) = a * (b * c) + a * (ε * (b - c)) :=
-    Int.mul_add a _ _
-  have R2 : ε * (a - (b * c + ε * (b - c))) =
-      ε * a - ε * (b * c) - ε * (ε * (b - c)) := by
-    have t : a - (b * c + ε * (b - c)) = a - b * c - ε * (b - c) := by omega
-    rw [t, Int.mul_sub, Int.mul_sub]
-  have h_assoc_mul : (a * b) * c = a * (b * c) := Int.mul_assoc a b c
-  have e1 : ε * (a - b) = ε * a - ε * b := Int.mul_sub ε a b
-  have e2 : ε * (b - c) = ε * b - ε * c := Int.mul_sub ε b c
-  have e3 : (ε * a - ε * b) * c = ε * (a * c) - ε * (b * c) := by
-    rw [Int.sub_mul, Int.mul_assoc, Int.mul_assoc]
-  have e4 : a * (ε * b - ε * c) = ε * (a * b) - ε * (a * c) := by
-    rw [Int.mul_sub]
-    have c1 : a * (ε * b) = ε * (a * b) := by
-      rw [← Int.mul_assoc, Int.mul_comm a ε, Int.mul_assoc]
-    have c2 : a * (ε * c) = ε * (a * c) := by
-      rw [← Int.mul_assoc, Int.mul_comm a ε, Int.mul_assoc]
-    rw [c1, c2]
-  have e5 : ε * (ε * a - ε * b) = ε * (ε * a) - ε * (ε * b) := Int.mul_sub ε _ _
-  have e6 : ε * (ε * b - ε * c) = ε * (ε * b) - ε * (ε * c) := Int.mul_sub ε _ _
-  have rhs1 : ε * (ε * (a - c) + (2 * (a * c) - a - c)) =
-      ε * (ε * (a - c)) + ε * (2 * (a * c) - a - c) := Int.mul_add ε _ _
-  have rhs2 : ε * (a - c) = ε * a - ε * c := Int.mul_sub ε a c
-  have rhs3 : ε * (ε * a - ε * c) = ε * (ε * a) - ε * (ε * c) := Int.mul_sub ε _ _
-  have rhs4 : ε * (2 * (a * c) - a - c) =
-      2 * (ε * (a * c)) - ε * a - ε * c := by
-    rw [Int.mul_sub, Int.mul_sub, ← Int.mul_assoc, Int.mul_comm ε 2, Int.mul_assoc]
-  have ec : (ε * (a - b)) * c = ε * (a * c) - ε * (b * c) := by rw [e1, e3]
-  have ae : a * (ε * (b - c)) = ε * (a * b) - ε * (a * c) := by rw [e2, e4]
-  have ee1 : ε * (ε * (a - b)) = ε * (ε * a) - ε * (ε * b) := by rw [e1, e5]
-  have ee2 : ε * (ε * (b - c)) = ε * (ε * b) - ε * (ε * c) := by rw [e2, e6]
-  rw [L1, L2, R1, R2, h_assoc_mul, ec, ae, ee1, ee2, rhs1, rhs2, rhs3, rhs4]
+  have t : a - (b * c + ε * (b - c)) = a - b * c - ε * (b - c) := by omega
+  rw [t]
+  simp only [Int.add_mul, Int.sub_mul, Int.mul_add, Int.mul_sub]
+  have h1 : (a * b) * c = a * (b * c) := Int.mul_assoc a b c
+  have h2 : (ε * a) * c = ε * (a * c) := Int.mul_assoc ε a c
+  have h3 : (ε * b) * c = ε * (b * c) := Int.mul_assoc ε b c
+  have h4 : a * (ε * b) = ε * (a * b) := by
+    rw [← Int.mul_assoc, Int.mul_comm a ε, Int.mul_assoc]
+  have h5 : a * (ε * c) = ε * (a * c) := by
+    rw [← Int.mul_assoc, Int.mul_comm a ε, Int.mul_assoc]
+  have h6 : ε * (2 * (a * c)) = 2 * (ε * (a * c)) := by
+    rw [← Int.mul_assoc, Int.mul_comm ε 2, Int.mul_assoc]
+  rw [h1, h2, h3, h4, h5, h6]
   omega
 
 /-- Следствие 2.2 (Закон булевых идемпотентных краёв `{0, 1}`):
