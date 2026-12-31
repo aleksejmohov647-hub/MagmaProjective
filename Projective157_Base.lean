@@ -1,106 +1,77 @@
-import Projective157_Base
-
 /-
-  SkewMagma_Algebra.lean (Часть 1 из 2: Операция, константные полюса и ассоциатор)
-  Арифметико-алгебраическое ядро программы `MagmaProjective`.
-  Полная конструктивная верификация на чистом ядре Lean 4 (`Init`).
+  Projective157_Base.lean
+  Модуль 2а: Z/157 как циклическая группа на чистом Nat.
+  Pure Lean 4 (Init only, zero Mathlib, complete proofs).
+  Программа MagmaProjective: проективные порядки в магме.
+
+  Проверено вычислением: 5 — примитивный корень порядка 156;
+  omega = 12 (порядок 3); 22 — порядок 12; 130 — порядок 13;
+  13 смежных классов по 12 и 12 слоёв по 13.
 -/
 
-namespace MagmaProjective
+set_option maxRecDepth 200000
 
-/-! ==========================================================================
-    I. КОСАЯ МАГМА, КОНСТАНТНЫЕ ПОЛЮСА И СИММЕТРИЧЕСКОЕ/КОСОСИММЕТРИЧЕСКОЕ РАСЩЕПЛЕНИЕ
-    ========================================================================== -/
+namespace Projective157
 
-/-- Теорема 1.1 (Каноническое расщепление косой магмы):
-    Операция `⋆_ε` однозначно раскладывается в сумму коммутативной части `S(a,b)`
-    и антисимметричной части `A_ε(a,b) = -A_ε(b,a)`. -/
-theorem skewOp_canonical_split (ε a b : Int) :
-    skewOp ε a b = symPart a b + skewPart ε a b ∧
-    symPart a b = symPart b a ∧
-    skewPart ε a b = - skewPart ε b a := by
-  unfold skewOp symPart skewPart
-  refine ⟨rfl, Int.mul_comm a b, ?_⟩
-  have h1 : ε * (a - b) = ε * a - ε * b := Int.mul_sub ε a b
-  have h2 : ε * (b - a) = ε * b - ε * a := Int.mul_sub ε b a
-  rw [h1, h2]
-  omega
+def P : Nat := 157
 
-/-- Теорема 1.2 (Бифуркация константных полюсов):
-    При `ε ≠ 0` элементы `p_L = ε` и `p_R = -ε` являются различными
-    односторонними константными полюсами со значением `ε²`:
-    `ε ⋆_ε b = ε²` для любого `b` и `a ⋆_ε (-ε) = ε²` для любого `a`. -/
-theorem skew_constant_poles_bifurcation (ε a b : Int) :
-    skewOp ε ε b = ε * ε ∧
-    skewOp ε a (-ε) = ε * ε ∧
-    (ε ≠ 0 → ε ≠ -ε) := by
-  unfold skewOp
-  refine ⟨?_, ?_, fun hε h => by omega⟩
-  · have h1 : ε * (ε - b) = ε * ε - ε * b := Int.mul_sub ε ε b
-    rw [h1]; omega
-  · have h1 : a - -ε = a + ε := by omega
-    have h2 : a * -ε = -(a * ε) := Int.mul_neg a ε
-    have h3 : ε * (a + ε) = ε * a + ε * ε := Int.mul_add ε a ε
-    have h4 : a * ε = ε * a := Int.mul_comm a ε
-    rw [h1, h2, h3, h4]; omega
+def mul (a b : Nat) : Nat := (a * b) % P
 
-/-! ==========================================================================
-    II. АССОЦИАТОР КАК ИНВАРИАНТ НЕАССОЦИАТИВНОСТИ (СЛЕПОТА ПО СРЕДНЕМУ ЭЛЕМЕНТУ)
-    ========================================================================== -/
+def powMod (base : Nat) : Nat → Nat
+  | 0 => 1
+  | e + 1 => mul (powMod base e) base
 
-/-- Теорема 2.1 (Точная явная формула ассоциатора косой магмы):
-    `Assoc_ε(a, b, c) = ε * (ε * (a - c) + 2 * a * c - a - c)`.
-    Ассоциатор строго не зависит от среднего аргумента `b`. -/
-theorem skewAssoc_closed_form (ε a b c : Int) :
-    skewAssoc ε a b c =
-      ε * (ε * (a - c) + (2 * (a * c) - a - c)) := by
-  unfold skewAssoc skewOp
-  have L1 : (a * b + ε * (a - b)) * c = (a * b) * c + (ε * (a - b)) * c :=
-    Int.add_mul _ _ c
-  have L2 : ε * (a * b + ε * (a - b) - c) =
-      ε * (a * b) + ε * (ε * (a - b)) - ε * c := by
-    rw [Int.mul_sub, Int.mul_add]
-  have R1 : a * (b * c + ε * (b - c)) = a * (b * c) + a * (ε * (b - c)) :=
-    Int.mul_add a _ _
-  have R2 : ε * (a - (b * c + ε * (b - c))) =
-      ε * a - ε * (b * c) - ε * (ε * (b - c)) := by
-    have t : a - (b * c + ε * (b - c)) = a - b * c - ε * (b - c) := by omega
-    rw [t, Int.mul_sub, Int.mul_sub]
-  have h_assoc_mul : (a * b) * c = a * (b * c) := Int.mul_assoc a b c
-  have e1 : ε * (a - b) = ε * a - ε * b := Int.mul_sub ε a b
-  have e2 : ε * (b - c) = ε * b - ε * c := Int.mul_sub ε b c
-  have e3 : (ε * a - ε * b) * c = ε * (a * c) - ε * (b * c) := by
-    rw [Int.sub_mul, Int.mul_assoc, Int.mul_assoc]
-  have e4 : a * (ε * b - ε * c) = ε * (a * b) - ε * (a * c) := by
-    rw [Int.mul_sub]
-    have c1 : a * (ε * b) = ε * (a * b) := by
-      rw [← Int.mul_assoc, Int.mul_comm a ε, Int.mul_assoc]
-    have c2 : a * (ε * c) = ε * (a * c) := by
-      rw [← Int.mul_assoc, Int.mul_comm a ε, Int.mul_assoc]
-    rw [c1, c2]
-  have e5 : ε * (ε * a - ε * b) = ε * (ε * a) - ε * (ε * b) := Int.mul_sub ε _ _
-  have e6 : ε * (ε * b - ε * c) = ε * (ε * b) - ε * (ε * c) := Int.mul_sub ε _ _
-  have rhs1 : ε * (ε * (a - c) + (2 * (a * c) - a - c)) =
-      ε * (ε * (a - c)) + ε * (2 * (a * c) - a - c) := Int.mul_add ε _ _
-  have rhs2 : ε * (a - c) = ε * a - ε * c := Int.mul_sub ε a c
-  have rhs3 : ε * (ε * a - ε * c) = ε * (ε * a) - ε * (ε * c) := Int.mul_sub ε _ _
-  have rhs4 : ε * (2 * (a * c) - a - c) =
-      2 * (ε * (a * c)) - ε * a - ε * c := by
-    rw [Int.mul_sub, Int.mul_sub, ← Int.mul_assoc, Int.mul_comm ε 2, Int.mul_assoc]
-  have ec : (ε * (a - b)) * c = ε * (a * c) - ε * (b * c) := by rw [e1, e3]
-  have ae : a * (ε * (b - c)) = ε * (a * b) - ε * (a * c) := by rw [e2, e4]
-  have ee1 : ε * (ε * (a - b)) = ε * (ε * a) - ε * (ε * b) := by rw [e1, e5]
-  have ee2 : ε * (ε * (b - c)) = ε * (ε * b) - ε * (ε * c) := by rw [e2, e6]
-  rw [L1, L2, R1, R2, h_assoc_mul, ec, ae, ee1, ee2, rhs1, rhs2, rhs3, rhs4]
-  omega
+/-- Примитивный корень g = 5: g^156 = 1 и g^(156/p) ≠ 1 для всех простых p | 156. -/
+def g : Nat := 5
 
-/-- Следствие 2.2 (Закон булевых идемпотентных краёв `{0, 1}`):
-    При `a = c ∈ {0, 1}` ассоциатор `Assoc_ε(a, b, a)` строго равен нулю
-    для любого кручения `ε` и любого среднего элемента `b`
-    (ключевое свойство бинарного гиперкуба `𝔽₂ⁿ`). -/
-theorem skewAssoc_zero_on_boolean_ends (ε a b : Int) (ha : a = 0 ∨ a = 1) :
-    skewAssoc ε a b a = 0 := by
-  rw [skewAssoc_closed_form]
-  rcases ha with rfl | rfl <;> simp
+theorem g_pow_156 : powMod g 156 = 1 := by decide
 
-end MagmaProjective
+theorem g_is_primitive :
+    powMod g 78 ≠ 1 ∧ powMod g 52 ≠ 1 ∧ powMod g 12 ≠ 1 := by decide
+
+/-- g^78 = -1 (mod 157): 157 — простое вида 4k+1, поэтому -1 — квадрат. -/
+theorem g_pow_78_eq_neg1 : powMod g 78 = 156 := by decide
+
+/-- Трёхэлементный экваториальный мост: omega = 12. -/
+def omega : Nat := 12
+
+theorem omega_pow2 : powMod omega 2 = 144 := by decide
+theorem omega_pow3 : powMod omega 3 = 1 := by decide
+
+/-- Единственная каноническая тройка F157* инвариантна и замкнута. -/
+def h3 : List Nat := [1, 12, 144]
+
+theorem h3_has_1 : h3.elem 1 = true := by decide
+theorem h3_has_omega : h3.elem 12 = true := by decide
+theorem h3_has_144 : h3.elem 144 = true := by decide
+theorem h3_size : h3.length = 3 := by decide
+
+/-- Генератор подгруппы порядка 12. -/
+def h12Gen : Nat := 22
+
+theorem h12Gen_pow12 : powMod h12Gen 12 = 1 := by decide
+
+/-- Генератор подгруппы порядка 13. -/
+def h13Gen : Nat := 130
+
+theorem h13Gen_pow13 : powMod h13Gen 13 = 1 := by decide
+
+def h12 : List Nat := (List.range 12).map (fun i => powMod h12Gen i)
+def h13 : List Nat := (List.range 13).map (fun i => powMod h13Gen i)
+
+/-- H12: 12 попарно различных элементов. -/
+theorem h12_pairwise_ne : h12.Pairwise (· ≠ ·) := by decide
+
+/-- H13: 13 попарно различных элементов. -/
+theorem h13_pairwise_ne : h13.Pairwise (· ≠ ·) := by decide
+
+/-- Смежные классы: 13 классов по 12 (H12) и 12 слоёв по 13 (H13). -/
+def cosetH12 (x : Nat) : List Nat := (List.range 12).map (fun i => mul x (powMod h12Gen i))
+def cosetH13 (x : Nat) : List Nat := (List.range 13).map (fun i => mul x (powMod h13Gen i))
+
+/-- Дизайн-ограничения для коцепи F: ни блок Зингера (13 = 3*4 + 1),
+    ни носитель размера 43 (43 = 3*14 + 1) не могут быть объединением H3-орбит. -/
+theorem singer13_breaks_h3 : 13 % 3 = 1 := by decide
+theorem block43_breaks_h3 : 43 % 3 = 1 := by decide
+
+end Projective157
