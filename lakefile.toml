@@ -1,3 +1,7 @@
+name = "magma_projective"
+version = "0.1.0"
+defaultTargets = ["BuildAll"]
+
 [[lean_lib]]
 name = "Projective157_Base"
 
