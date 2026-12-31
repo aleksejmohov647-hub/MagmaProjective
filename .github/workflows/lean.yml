@@ -15,27 +15,41 @@ jobs:
 
       - name: Install elan
         run: |
-          if [ ! -x "$HOME/.elan/bin/lean" ]; then
-            curl https://elan.lean-lang.org/elan-init.sh -sSf | sh -s -- -y
+          if [ ! -x "$HOME/.elan/bin/lake" ]; then
+            curl https://lean-lang.org -sSf | sh -s -- -y
           fi
           echo "$HOME/.elan/bin" >> $GITHUB_PATH
 
-      - name: Verify all Lean files
+      - name: Cache lake build
+        uses: actions/cache@v4
+        with:
+          path: .lake/build
+          key: lake-${{ hashFiles('lean-toolchain', 'lakefile.toml', '**/*.lean') }}
+          restore-keys: |
+            lake-
+
+      - name: Generate BuildAll
         run: |
-          set -euo pipefail
-          FILES=$(find . -name '*.lean' | sort)
-          COUNT=$(echo "$FILES" | wc -l)
-          echo "Found $COUNT Lean files"
-          for f in $FILES; do
-            echo "::group::Verifying $f"
-            lean "$f"
-            echo "::endgroup::"
-          done
-          echo "All files verified."
+          python3 - <<'EOF'
+          import pathlib, re
+          files = sorted(p for p in pathlib.Path('.').rglob('*.lean') if p.name != 'BuildAll.lean' and '.lake' not in p.parts)
+          lines = []
+          for p in files:
+              name = p.with_suffix('').as_posix().replace('/', '.')
+              if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_.']*", name):
+                  print(f"::error::Filename is not a valid Lean module name: {p}")
+                  raise SystemExit(1)
+              lines.append(f"import {name}")
+          pathlib.Path('BuildAll.lean').write_text('\n'.join(lines) + '\n')
+          print(f"BuildAll.lean: {len(lines)} imports")
+          EOF
+
+      - name: Build all modules
+        run: lake build BuildAll
 
       - name: Zero sorry check
         run: |
-          if grep -rnE '\bsorry\b|\badmit\b' --include='*.lean' .; then
+          if grep -rnE '\bsorry\b|\badmit\b' --include='*.lean' --exclude-dir=.lake .; then
             echo "::error::sorry found in verified files"
             exit 1
           fi
