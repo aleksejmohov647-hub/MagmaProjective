@@ -68,7 +68,7 @@ def poleR : Nat := 145
 theorem modP_of_lt (k : Nat) (hk : k < P) : modP (k : Int) = k := by
   unfold modP
   unfold P at hk ⊢
-  have hmod : ((k : Int) % (157 : Int)) = (k : Int) :=
+  have hmod : ((k : Int) % ((157 : Nat) : Int)) = (k : Int) :=
     Int.emod_eq_of_lt (by omega) (by omega)
   rw [hmod]
   rfl
