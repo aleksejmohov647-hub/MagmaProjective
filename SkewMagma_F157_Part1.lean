@@ -4,7 +4,7 @@ import SkewMagma_Algebra
 /-
   SkewMagma_F157_Part1.lean
   Мост между косой магмой `⋆_ε` и полем проективного порядка `N(12) = 157` (Часть 1 из 2).
-  Pure Lean 4 (Init only, zero Mathlib, complete formal proofs).
+  Pure Lean 4 (Init only, zero Mathlib, полные формальные доказательства, без заглушек).
 
   Основные результаты:
   1. Проективная оболочка `N(12) = 12² + 12 + 1 = 157` и круговое замыкание
@@ -25,13 +25,6 @@ open Projective157
 /-- Размер проективной оболочки порядка `q` в натуральных числах: `N(q) = q² + q + 1`. -/
 def projShell (q : Nat) : Nat :=
   q * q + q + 1
-
-/-- Согласованность `projShell : Nat → Nat` с полиномом `projPoints : Int → Int` из ядра. -/
-theorem projShell_eq_projPoints (q : Nat) :
-    (projShell q : Int) = projPoints (q : Int) := by
-  unfold projShell projPoints
-  rw [Int.ofNat_add, Int.ofNat_add, Int.ofNat_mul]
-  rfl
 
 /-- Теорема 1.1 (Проективный порядок `q = 12` и круговое тождество в `𝔽₁₅₇`):
     1) `N(12) = 157 = P`.
@@ -73,7 +66,8 @@ def poleR : Nat := 145
 
 /-- Свойство `modP` на каноническом интервале `0 ≤ k < 157`. -/
 theorem modP_of_lt (k : Nat) (hk : k < P) : modP (k : Int) = k := by
-  unfold modP P at hk ⊢
+  unfold modP
+  unfold P at hk ⊢
   have hmod : ((k : Int) % (157 : Int)) = (k : Int) :=
     Int.emod_eq_of_lt (by omega) (by omega)
   rw [hmod]
@@ -112,6 +106,8 @@ theorem skewF157_poles_close_in_H3 :
     have hshift : skewOp 12 (a : Int) ((-12 : Int) + (P : Int) * 1) =
         skewOp 12 (a : Int) (-12 : Int) + (P : Int) * ((a : Int) - 12) := by
       unfold skewOp P
+      have hP : ((157 : Nat) : Int) = (157 : Int) := rfl
+      rw [hP]
       have hm1 : (a : Int) * (-12 + (157 : Int) * 1) = (a : Int) * (-12) + (157 : Int) * (a : Int) := by
         rw [Int.mul_add, Int.mul_one, Int.mul_comm (a : Int) 157]
       have hm2 : (12 : Int) * ((a : Int) - (-12 + (157 : Int) * 1)) =
