@@ -9,20 +9,17 @@
   13 смежных классов по 12 и 12 слоёв по 13.
 -/
 
+set_option maxRecDepth 200000
+
 namespace Projective157
 
 def P : Nat := 157
 
 def mul (a b : Nat) : Nat := (a * b) % P
 
-/-- Быстрое возведение в степень по модулю 157 за O(log e) шагов. -/
 def powMod (base : Nat) : Nat → Nat
   | 0 => 1
-  | e + 1 =>
-    let half := powMod base ((e + 1) / 2)
-    let sq := mul half half
-    if (e + 1) % 2 == 0 then sq else mul sq base
-termination_by e => e
+  | e + 1 => mul (powMod base e) base
 
 /-- Примитивный корень g = 5: g^156 = 1 и g^(156/p) ≠ 1 для всех простых p | 156. -/
 def g : Nat := 5
