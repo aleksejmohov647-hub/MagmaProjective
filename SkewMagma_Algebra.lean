@@ -45,15 +45,19 @@ theorem skew_identity_destruction (ε : Int) :
       ¬ (skewOp ε e 0 = 0 ∧ skewOp ε 0 e = 0 ∧
          skewOp ε e 1 = 1 ∧ skewOp ε 1 e = 1)) := by
   unfold skewOp
-  refine ⟨fun _ a => by simp, fun hε e ⟨_, _, he1, h1e⟩ => ?_⟩
-  simp only [Int.mul_one, Int.one_mul] at he1 h1e
+  refine ⟨fun _ a => by simp, fun hε e ⟨he0, _, he1, h1e⟩ => ?_⟩
+  simp only [Int.mul_zero, Int.sub_zero, Int.zero_add,
+             Int.mul_one, Int.one_mul] at he0 he1 h1e
   have hs1 : ε * (e - 1) = ε * e - ε := by
     rw [Int.mul_sub, Int.mul_one]
   have hs2 : ε * (1 - e) = ε - ε * e := by
     rw [Int.mul_sub, Int.mul_one]
   rw [hs1] at he1
   rw [hs2] at h1e
-  omega
+  have he_eq_one : e = 1 := by omega
+  subst he_eq_one
+  rw [Int.mul_one] at he0
+  exact hε he0
 
 /-- Теорема 1.3 (Бифуркация константных полюсов):
     При `ε ≠ 0` элементы `p_L = ε` и `p_R = -ε` являются различными
