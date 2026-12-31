@@ -1,0 +1,42 @@
+name: Verify
+on: [push, pull_request, workflow_dispatch]
+
+jobs:
+  lean:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cache elan
+        uses: actions/cache@v4
+        with:
+          path: ~/.elan
+          key: elan-${{ hashFiles('lean-toolchain') }}
+
+      - name: Install elan
+        run: |
+          if [ ! -x "$HOME/.elan/bin/lean" ]; then
+            curl https://elan.lean-lang.org/elan-init.sh -sSf | sh -s -- -y
+          fi
+          echo "$HOME/.elan/bin" >> $GITHUB_PATH
+
+      - name: Verify all Lean files
+        run: |
+          set -euo pipefail
+          FILES=$(find . -name '*.lean' | sort)
+          COUNT=$(echo "$FILES" | wc -l)
+          echo "Found $COUNT Lean files"
+          for f in $FILES; do
+            echo "::group::Verifying $f"
+            lean "$f"
+            echo "::endgroup::"
+          done
+          echo "All files verified."
+
+      - name: Zero sorry check
+        run: |
+          if grep -rnE '\bsorry\b|\badmit\b' --include='*.lean' .; then
+            echo "::error::sorry found in verified files"
+            exit 1
+          fi
+          echo "zero sorry"
