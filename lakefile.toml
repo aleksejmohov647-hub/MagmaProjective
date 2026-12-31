@@ -1,9 +1,8 @@
-name = "magma_projective"
-version = "0.1.0"
-
-[[lean_lib]]
-name = "BuildAll"
-
 [[lean_lib]]
 name = "Projective157_Base"
 
+[[lean_lib]]
+name = "SkewMagma_Algebra"
+
+[[lean_lib]]
+name = "BuildAll"
