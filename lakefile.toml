@@ -9,4 +9,7 @@ name = "Projective157_Base"
 name = "SkewMagma_Algebra"
 
 [[lean_lib]]
+name = "SkewMagma_F157_Part1"
+
+[[lean_lib]]
 name = "BuildAll"
