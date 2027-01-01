@@ -80,7 +80,7 @@ private theorem p2_skewOpF157_eq_modP (ε : Int) (a b : Nat) :
   unfold skewOp
   rw [ha, hb, Int.add_emod, Int.mul_emod, Int.emod_emod, Int.emod_emod, ← Int.mul_emod,
       Int.mul_emod ε, Int.sub_emod, Int.emod_emod, Int.emod_emod, ← Int.sub_emod,
-      ← Int.mul_emod, ← Int.add_emod]
+      ← Int.mul_emod]
 
 /-! ==========================================================================
     I. СУПЕРПОЗИЦИЯ И СОКРАТИМОСТЬ РАЗНОСТНОЙ МАГМЫ В `𝔽_157`
@@ -100,6 +100,7 @@ theorem skewF157_superposition_and_isotopy (a b : Nat) :
   rw [p2_skewOpF157_eq_modP]
   refine ⟨?_, ?_⟩
   · rw [(skewOp_canonical_split 12 (a : Int) (b : Int)).1]
+    rfl
   · rw [skewOp_isotopy_form 12 (a : Int) (b : Int)]
     rfl
 
@@ -158,6 +159,7 @@ theorem skewF157_no_two_sided_identity (e : Nat) (he : e < 157) :
   have h1 : modP 1 = 1 := rfl
   rw [p2_modP_zero_iff] at he0
   rw [← h1, p2_modP_eq_iff] at he1 h1e
+  rw [h1] at he1 h1e
   have h2 : (2 : Int) % 157 = 2 := rfl
   have hsum : (2 * (e : Int)) % 157 = 2 := by
     have hadd : 2 * (e : Int) = ((e : Int) * 1 + 12 * ((e : Int) - 1)) +
@@ -176,7 +178,7 @@ theorem skewF157_no_two_sided_identity (e : Nat) (he : e < 157) :
         rw [h1', Int.add_mul_emod_self_right]
       have hcancel : 2 * (e : Int) - 157 + 157 = 2 * (e : Int) := by omega
       rw [hcancel] at hshift
-      rw [← hshift, Int.emod_eq_of_lt hnonneg hlt']
+      rw [hshift, Int.emod_eq_of_lt hnonneg hlt']
   have he_eq1 : e = 1 := by omega
   subst he_eq1
   simp at he0
