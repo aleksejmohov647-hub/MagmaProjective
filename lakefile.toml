@@ -12,4 +12,7 @@ name = "SkewMagma_Algebra"
 name = "SkewMagma_F157_Part1"
 
 [[lean_lib]]
+name = "SkewMagma_F157_Part2"
+
+[[lean_lib]]
 name = "BuildAll"
