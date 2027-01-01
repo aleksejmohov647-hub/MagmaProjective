@@ -150,11 +150,11 @@ theorem skewF157_no_two_sided_identity (e : Nat) (he : e < 157) :
   rw [h1] at he1 h1e
   have hone : ((1 : Nat) : Int) = 1 := rfl
   rw [hone] at he1 h1e
-  have h2 : (2 : Int) % 157 = 2 := rfl
   have hsum : (2 * (e : Int)) % 157 = 2 := by
     have hadd : 2 * (e : Int) = ((e : Int) * 1 + 12 * ((e : Int) - 1)) +
                                 ((1 : Int) * (e : Int) + 12 * (1 - (e : Int))) := by omega
-    rw [hadd, Int.add_emod, he1, h1e, ← Int.add_emod, h2]
+    rw [hadd, Int.add_emod, he1, h1e, ← Int.add_emod]
+    decide
   have h2lt : 0 ≤ 2 * (e : Int) ∧ 2 * (e : Int) < 314 := by omega
   have hmod2 : (2 * (e : Int)) % 157 = 2 * (e : Int) ∨
                (2 * (e : Int)) % 157 = 2 * (e : Int) - 157 := by
