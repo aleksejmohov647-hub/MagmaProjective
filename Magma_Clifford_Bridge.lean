@@ -66,8 +66,9 @@ theorem opSuperposition_interference {m : Nat} (ε : Int) (u v : Fin m) (i j : F
   unfold opSuperposition opSym opSkew opE
   refine ⟨by omega, ?_⟩
   by_cases hiu : i = u <;> by_cases hjv : j = v <;>
-  by_cases hiv : i = v <;> by_cases hju : j = u <;>
-  simp only [hiu, hjv, hiv, hju, and_self, and_true, and_false, false_and, ↓reduceIte] <;> omega
+  by_cases hiv : i = v <;> by_cases hju : j = u <;> by_cases huv : u = v <;>
+  simp only [hiu, hjv, hiv, hju, huv, and_self, and_true, and_false, true_and, false_and, ↓reduceIte] <;>
+  omega
 
 /-- Теорема 1.2 (Поляризация суперпозиции при `ε = ±1` в базис Шевалле `E_{u,v}`):
     При единичном кручении `ε = 1` и зеркальном кручении `ε = -1`
@@ -83,17 +84,38 @@ theorem opSuperposition_chevalley_polarization {m : Nat} (u v : Fin m) (i j : Fi
   unfold opSuperposition opSym opSkew opE
   refine ⟨?_, ?_, ?_, ?_⟩ <;> omega
 
-private theorem foldl_zero_op {m : Nat} (f : Fin m → Int) (hf : ∀ k, f k = 0) :
-    Fin.foldl m (fun acc k => acc + f k) 0 = 0 := by
-  suffices h : ∀ (n : Nat) (hn : n ≤ m),
-      Fin.foldl n (fun acc k => acc + f ⟨k.val, Nat.lt_of_lt_of_le k.isLt hn⟩) 0 = 0 from
-    h m (Nat.le_refl m)
-  intro n hn
+private theorem foldl_nat_zero (n : Nat) (g : Nat → Int) (hg : ∀ k < n, g k = 0) :
+    Fin.foldl n (fun acc (k : Fin n) => acc + g k.val) 0 = 0 := by
   induction n with
   | zero => rfl
-  | succ k ih =>
-    rw [Fin.foldl_succ_last, ih (Nat.le_of_succ_le hn), hf ⟨k, hn⟩]
+  | succ m ih =>
+    rw [Fin.foldl_succ_last]
+    have hprev := ih (fun k hk => hg k (Nat.lt_succ_of_lt hk))
+    have hlast := hg m (Nat.lt_succ_self m)
+    dsimp only [Fin.val_castSucc, Fin.val_last]
+    rw [hprev, hlast]
     omega
+
+private theorem foldl_nat_indicator (n idx : Nat) :
+    Fin.foldl n (fun acc (k : Fin n) => acc + if k.val = idx then (1 : Int) else 0) 0 =
+      if idx < n then 1 else 0 := by
+  induction n with
+  | zero => rfl
+  | succ m ih =>
+    rw [Fin.foldl_succ_last]
+    dsimp only [Fin.val_castSucc, Fin.val_last]
+    rw [ih]
+    by_cases hmi : m = idx
+    · subst hmi
+      have h1 : ¬(m < m) := Nat.lt_irrefl m
+      have h2 : m < m + 1 := Nat.lt_succ_self m
+      rw [ite_eq_right h1, ite_eq_left h2, ite_eq_left rfl]
+      omega
+    · have hiff : idx < m + 1 ↔ idx < m := by omega
+      rw [ite_eq_right hmi]
+      by_cases hlt : idx < m
+      · rw [ite_eq_left hlt, ite_eq_left (hiff.mpr hlt)]; omega
+      · rw [ite_eq_right hlt, ite_eq_right (fun h => hlt (hiff.mp h))]; omega
 
 private theorem opMul_opE_eq {m : Nat} (u v w : Fin m) :
     opMul (opE u v) (opE v w) = opE u w := by
@@ -102,38 +124,53 @@ private theorem opMul_opE_eq {m : Nat} (u v w : Fin m) :
   by_cases hiu : i = u
   · by_cases hjw : j = w
     · subst hiu; subst hjw
-      suffices h : ∀ (n : Nat) (hn : n ≤ m),
-          Fin.foldl n (fun acc (k : Fin n) =>
-            acc + (if i = i ∧ (⟨k.val, Nat.lt_of_lt_of_le k.isLt hn⟩ : Fin m) = v then (1 : Int) else 0) *
-                  (if (⟨k.val, Nat.lt_of_lt_of_le k.isLt hn⟩ : Fin m) = v ∧ j = j then 1 else 0)) 0 =
-          if v.val < n then 1 else 0 by
-        have hres := h m (Nat.le_refl m)
-        rw [ite_eq_left v.isLt] at hres
-        simpa [ite_eq_left (⟨rfl, rfl⟩ : i = i ∧ j = j)] using hres
-      intro n hn
-      induction n with
-      | zero => rfl
-      | succ k ih =>
-        rw [Fin.foldl_succ_last, ih (Nat.le_of_succ_le hn)]
-        by_cases hvk : v.val = k
-        · have hv_eq : (⟨k, hn⟩ : Fin m) = v := Fin.ext hvk.symm
-          have hlt1 : ¬(v.val < k) := by omega
-          have hlt2 : v.val < k + 1 := by omega
-          rw [ite_eq_right hlt1, ite_eq_left hlt2, ite_eq_left ⟨rfl, hv_eq⟩, ite_eq_left ⟨hv_eq, rfl⟩]
+      have hterm : ∀ (k : Fin m),
+          (if i = i ∧ k = v then (1 : Int) else 0) * (if k = v ∧ j = j then 1 else 0) =
+            if k.val = v.val then 1 else 0 := by
+        intro k
+        by_cases hkv : k.val = v.val
+        · have hkeq : k = v := Fin.ext hkv
+          rw [ite_eq_left hkv, ite_eq_left ⟨rfl, hkeq⟩, ite_eq_left ⟨hkeq, rfl⟩]
           omega
-        · have hv_ne : (⟨k, hn⟩ : Fin m) ≠ v := fun h => hvk (congrArg Fin.val h).symm
-          have hiff : v.val < k + 1 ↔ v.val < k := by omega
-          rw [ite_eq_right (fun h : i = i ∧ (⟨k, hn⟩ : Fin m) = v => hv_ne h.2),
-              ite_eq_right (fun h : (⟨k, hn⟩ : Fin m) = v ∧ j = j => hv_ne h.1)]
-          by_cases hlt : v.val < k
-          · rw [ite_eq_left hlt, ite_eq_left (hiff.mpr hlt)]; omega
-          · rw [ite_eq_right hlt, ite_eq_right (fun h => hlt (hiff.mp h))]; omega
+        · have hkne : k ≠ v := fun h => hkv (congrArg Fin.val h)
+          rw [ite_eq_right hkv, ite_eq_right (fun h : i = i ∧ k = v => hkne h.2),
+              ite_eq_right (fun h : k = v ∧ j = j => hkne h.1)]
+          omega
+      simp only [hterm]
+      rw [foldl_nat_indicator m v.val, ite_eq_left v.isLt, ite_eq_left (⟨rfl, rfl⟩ : i = i ∧ j = j)]
     · simp only [hiu, hjw, and_false, ↓reduceIte]
-      apply foldl_zero_op; intro k
-      by_cases hkv : k = v <;> simp [hkv]
+      have hterm : ∀ (k : Fin m),
+          (if u = u ∧ k = v then (1 : Int) else 0) * (if k = v ∧ j = w then 1 else 0) =
+            (fun _ => (0 : Int)) k.val := by
+        intro k; simp [hjw]
+      simp only [hterm]
+      exact foldl_nat_zero m (fun _ => 0) (fun _ _ => rfl)
   · simp only [hiu, false_and, ↓reduceIte]
-    apply foldl_zero_op; intro k
-    simp
+    have hterm : ∀ (k : Fin m),
+        (if i = u ∧ k = v then (1 : Int) else 0) * (if k = v ∧ j = w then 1 else 0) =
+          (fun _ => (0 : Int)) k.val := by
+      intro k; simp [hiu]
+    simp only [hterm]
+    exact foldl_nat_zero m (fun _ => 0) (fun _ _ => rfl)
+
+private theorem opMul_scale_left_right {m : Nat} (A B : OpMat m) (i j : Fin m) :
+    opMul (fun p q => 2 * A p q) (fun p q => 2 * B p q) i j = 4 * opMul A B i j := by
+  unfold opMul
+  suffices hs : ∀ (n : Nat) (hn : n ≤ m),
+      Fin.foldl n (fun acc (k : Fin n) =>
+        acc + (2 * A i ⟨k.val, Nat.lt_of_lt_of_le k.isLt hn⟩) *
+              (2 * B ⟨k.val, Nat.lt_of_lt_of_le k.isLt hn⟩ j)) 0 =
+      4 * Fin.foldl n (fun acc (k : Fin n) =>
+        acc + A i ⟨k.val, Nat.lt_of_lt_of_le k.isLt hn⟩ *
+              B ⟨k.val, Nat.lt_of_lt_of_le k.isLt hn⟩ j) 0 from hs m (Nat.le_refl m)
+  intro n hn
+  induction n with
+  | zero => rfl
+  | succ k ih =>
+    rw [Fin.foldl_succ_last, Fin.foldl_succ_last]
+    dsimp only [Fin.val_castSucc, Fin.val_last]
+    rw [ih (Nat.le_of_succ_le hn)]
+    omega
 
 -- === [MAGMA-CLIFFORD UNIFIED BRIDGE: ЧАСТЬ 1/2 КОНЕЦ] ===
 ------------------------------------------------------------------------------
