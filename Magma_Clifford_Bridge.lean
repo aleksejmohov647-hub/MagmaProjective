@@ -170,3 +170,84 @@ private theorem opMul_scale_left_right {m : Nat} (A B : OpMat m) (i j : Fin m) :
 
 -- === [MAGMA-CLIFFORD UNIFIED BRIDGE: ЧАСТЬ 1/2 КОНЕЦ] ===
 ------------------------------------------------------------------------------
+------------------------------------------------------------------------------
+-- === [MAGMA-CLIFFORD UNIFIED BRIDGE: ЧАСТЬ 2/2 НАЧАЛО] ===
+
+/-- Теорема 1.3 (Картановское замыкание и транзитивность поляризованной суперпозиции):
+    1) Коммутатор зеркальных суперпозиций `[ℳ_1(u, v), ℳ_{-1}(u, v)]` порождает
+       диагональный элемент Картана `4 * ℋ(u, v)`.
+    2) Произведение `ℳ_1(u, v) * ℳ_1(v, w) = 2 * ℳ_1(u, w)` (транзитивность базиса Шевалле). -/
+theorem opSuperposition_cartan_and_trans {m : Nat} (u v w : Fin m) :
+    opComm (opSuperposition 1 u v) (opSuperposition (-1) u v) =
+      (fun i j => 4 * opDiag u v i j) ∧
+    opMul (opSuperposition 1 u v) (opSuperposition 1 v w) =
+      (fun i j => 2 * opSuperposition 1 u w i j) := by
+  have hm1 : opSuperposition 1 u v = fun i j => 2 * opE u v i j := by
+    funext i j; exact (opSuperposition_chevalley_polarization u v i j).1
+  have hm2 : opSuperposition (-1) u v = fun i j => 2 * opE v u i j := by
+    funext i j; exact (opSuperposition_chevalley_polarization u v i j).2.1
+  have hm_vw : opSuperposition 1 v w = fun i j => 2 * opE v w i j := by
+    funext i j; exact (opSuperposition_chevalley_polarization v w i j).1
+  have hm_uw : opSuperposition 1 u w = fun i j => 2 * opE u w i j := by
+    funext i j; exact (opSuperposition_chevalley_polarization u w i j).1
+  refine ⟨?_, ?_⟩
+  · rw [hm1, hm2]
+    funext i j
+    unfold opComm opDiag
+    rw [opMul_scale_left_right, opMul_scale_left_right, opMul_opE_eq u v u, opMul_opE_eq v u v]
+    omega
+  · rw [hm1, hm_vw, hm_uw]
+    funext i j
+    rw [opMul_scale_left_right, opMul_opE_eq u v w]
+    dsimp only
+    omega
+
+/-! ==========================================================================
+    III. ЕДИНАЯ СВОДНАЯ ТЕОРЕМА ПРОГРАММЫ `MagmaProjective` (МОСТ В КЛИФФОРД–ЛИ)
+    ========================================================================== -/
+
+/-- ГЛАВНАЯ ЕДИНАЯ ТЕОРЕМА (`unified_projective_magma_clifford_bridge`):
+    Объединяет в единую конструктивную верификацию:
+    1) Скалярное алгебраическое ядро суперпозиции магм `S + A_ε` и изотопию Алберта;
+    2) Универсальное погружение произвольного проективного порядка `q ≥ 2` в кольцо Зингера
+       `ℤ / (q² + q + 1)ℤ` (квазигруппа разности и замыкание полюсов в `H₃(q)`);
+    3) Полный фазовый мост простого проективного поля `N(12) = 157` (с обструкцией `H₁₃`);
+    4) Операторное поднятие суперпозиции `ℳ_ε` в базис Шевалле `E_{u,v}` и тор Картана `ℋ(u,v)`
+       (интерфейс к каскаду `sl(2^n - 2)` / `su(2^n - 2)` в `CliffordOdd.TheoremMaximum`). -/
+theorem unified_projective_magma_clifford_bridge :
+    (∀ ε a b : Int,
+      skewOp ε a b = symPart a b + skewPart ε a b ∧
+      skewOp ε a b = (a - ε) * (b + ε) + ε * ε) ∧
+    (∀ q : Nat, 2 ≤ q →
+      poleLeftShell q < shellSize q ∧
+      poleRightShell q < shellSize q ∧
+      poleLeftShell q ≠ poleRightShell q ∧
+      (∀ b : Nat, skewOpShell q (poleLeftShell q) b = q * q) ∧
+      (∀ a : Nat, skewOpShell q a (poleRightShell q) = q * q) ∧
+      modN q ((q : Int) * ((q * q : Nat) : Int)) = 1) ∧
+    (∀ q : Nat,
+      (∀ a b₁ b₂ : Nat, b₁ < shellSize q → b₂ < shellSize q →
+        diffOpShell q a b₁ = diffOpShell q a b₂ → b₁ = b₂) ∧
+      (∀ a₁ a₂ b : Nat, a₁ < shellSize q → a₂ < shellSize q →
+        diffOpShell q a₁ b = diffOpShell q a₂ b → a₁ = a₂)) ∧
+    (157 - 1 = 12 * 13 ∧ inSubgroupH12 144 ∧ ¬ inSingerSubgroupH13 144 ∧ (144 ^ 13) % 157 = 144) ∧
+    (∀ (m : Nat) (u v w : Fin m),
+      (∀ i j : Fin m,
+        opSuperposition 1 u v i j = 2 * opE u v i j ∧
+        opSuperposition (-1) u v i j = 2 * opE v u i j) ∧
+      opComm (opSuperposition 1 u v) (opSuperposition (-1) u v) =
+        (fun i j => 4 * opDiag u v i j) ∧
+      opMul (opSuperposition 1 u v) (opSuperposition 1 v w) =
+        (fun i j => 2 * opSuperposition 1 u w i j)) :=
+  ⟨fun ε a b => ⟨(skewOp_canonical_split ε a b).1, skewOp_isotopy_form ε a b⟩,
+   fun _ hq => universal_poles_close_in_H3 hq,
+   universal_diffShell_latin_square,
+   skewF157_singer_obstruction,
+   fun _ u v w =>
+     ⟨fun i j => ⟨(opSuperposition_chevalley_polarization u v i j).1,
+                  (opSuperposition_chevalley_polarization u v i j).2.1⟩,
+      opSuperposition_cartan_and_trans u v w⟩⟩
+
+end MagmaProjective
+-- === [MAGMA-CLIFFORD UNIFIED BRIDGE: ЧАСТЬ 2/2 КОНЕЦ] ===
+------------------------------------------------------------------------------
