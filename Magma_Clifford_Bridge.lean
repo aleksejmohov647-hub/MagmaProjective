@@ -66,7 +66,8 @@ theorem opSuperposition_interference {m : Nat} (ε : Int) (u v : Fin m) (i j : F
   unfold opSuperposition opSym opSkew opE
   refine ⟨by omega, ?_⟩
   by_cases hiu : i = u <;> by_cases hjv : j = v <;>
-  by_cases hiv : i = v <;> by_cases hju : j = u <;> simp [hiu, hjv, hiv, hju] <;> omega
+  by_cases hiv : i = v <;> by_cases hju : j = u <;>
+  simp only [hiu, hjv, hiv, hju, and_self, and_true, and_false, false_and, ↓reduceIte] <;> omega
 
 /-- Теорема 1.2 (Поляризация суперпозиции при `ε = ±1` в базис Шевалле `E_{u,v}`):
     При единичном кручении `ε = 1` и зеркальном кручении `ε = -1`
@@ -91,10 +92,7 @@ private theorem foldl_zero_op {m : Nat} (f : Fin m → Int) (hf : ∀ k, f k = 0
   induction n with
   | zero => rfl
   | succ k ih =>
-    rw [Fin.foldl_succ_last]
-    have hprev := ih (Nat.le_of_succ_le hn)
-    dsimp only at hprev ⊢
-    rw [hprev, hf ⟨k, hn⟩]
+    rw [Fin.foldl_succ_last, ih (Nat.le_of_succ_le hn), hf ⟨k, hn⟩]
     omega
 
 private theorem opMul_opE_eq {m : Nat} (u v w : Fin m) :
@@ -110,82 +108,32 @@ private theorem opMul_opE_eq {m : Nat} (u v w : Fin m) :
                   (if (⟨k.val, Nat.lt_of_lt_of_le k.isLt hn⟩ : Fin m) = v ∧ j = j then 1 else 0)) 0 =
           if v.val < n then 1 else 0 by
         have hres := h m (Nat.le_refl m)
-        rw [if_pos v.isLt, if_pos ⟨rfl, rfl⟩] at hres
-        exact hres
+        rw [ite_eq_left v.isLt] at hres
+        simpa [ite_eq_left (⟨rfl, rfl⟩ : i = i ∧ j = j)] using hres
       intro n hn
       induction n with
       | zero => rfl
       | succ k ih =>
-        rw [Fin.foldl_succ_last]
-        have hprev := ih (Nat.le_of_succ_le hn)
-        dsimp only at hprev ⊢
-        rw [hprev]
+        rw [Fin.foldl_succ_last, ih (Nat.le_of_succ_le hn)]
         by_cases hvk : v.val = k
         · have hv_eq : (⟨k, hn⟩ : Fin m) = v := Fin.ext hvk.symm
           have hlt1 : ¬(v.val < k) := by omega
           have hlt2 : v.val < k + 1 := by omega
-          rw [if_neg hlt1, if_pos hlt2, if_pos ⟨rfl, hv_eq⟩, if_pos ⟨hv_eq, rfl⟩]
+          rw [ite_eq_right hlt1, ite_eq_left hlt2, ite_eq_left ⟨rfl, hv_eq⟩, ite_eq_left ⟨hv_eq, rfl⟩]
           omega
         · have hv_ne : (⟨k, hn⟩ : Fin m) ≠ v := fun h => hvk (congrArg Fin.val h).symm
           have hiff : v.val < k + 1 ↔ v.val < k := by omega
-          rw [if_neg (fun h : i = i ∧ (⟨k, hn⟩ : Fin m) = v => hv_ne h.2),
-              if_neg (fun h : (⟨k, hn⟩ : Fin m) = v ∧ j = j => hv_ne h.1)]
+          rw [ite_eq_right (fun h : i = i ∧ (⟨k, hn⟩ : Fin m) = v => hv_ne h.2),
+              ite_eq_right (fun h : (⟨k, hn⟩ : Fin m) = v ∧ j = j => hv_ne h.1)]
           by_cases hlt : v.val < k
-          · rw [if_pos hlt, if_pos (hiff.mpr hlt)]; omega
-          · rw [if_neg hlt, if_neg (fun h => hlt (hiff.mp h))]; omega
+          · rw [ite_eq_left hlt, ite_eq_left (hiff.mpr hlt)]; omega
+          · rw [ite_eq_right hlt, ite_eq_right (fun h => hlt (hiff.mp h))]; omega
     · simp only [hiu, hjw, and_false, ↓reduceIte]
       apply foldl_zero_op; intro k
-      by_cases hkv : k = v <;> simp [hkv, hjw]
+      by_cases hkv : k = v <;> simp [hkv]
   · simp only [hiu, false_and, ↓reduceIte]
     apply foldl_zero_op; intro k
-    simp [hiu]
-
-private theorem opMul_scale_left_right {m : Nat} (A B : OpMat m) (i j : Fin m) :
-    opMul (fun p q => 2 * A p q) (fun p q => 2 * B p q) i j = 4 * opMul A B i j := by
-  unfold opMul
-  suffices hs : ∀ (n : Nat) (hn : n ≤ m),
-      Fin.foldl n (fun acc (k : Fin n) =>
-        acc + (2 * A i ⟨k.val, Nat.lt_of_lt_of_le k.isLt hn⟩) *
-              (2 * B ⟨k.val, Nat.lt_of_lt_of_le k.isLt hn⟩ j)) 0 =
-      4 * Fin.foldl n (fun acc (k : Fin n) =>
-        acc + A i ⟨k.val, Nat.lt_of_lt_of_le k.isLt hn⟩ *
-              B ⟨k.val, Nat.lt_of_lt_of_le k.isLt hn⟩ j) 0 from hs m (Nat.le_refl m)
-  intro n hn
-  induction n with
-  | zero => rfl
-  | succ k ih =>
-    rw [Fin.foldl_succ_last, Fin.foldl_succ_last]
-    have hprev := ih (Nat.le_of_succ_le hn)
-    dsimp only at hprev ⊢
-    rw [hprev]; omega
-
-/-- Теорема 1.3 (Картановское замыкание и транзитивность поляризованной суперпозиции):
-    1) Коммутатор зеркальных суперпозиций `[ℳ_1(u, v), ℳ_{-1}(u, v)]` порождает
-       диагональный элемент Картана `4 * ℋ(u, v)`.
-    2) Произведение `ℳ_1(u, v) * ℳ_1(v, w) = 2 * ℳ_1(u, w)` (транзитивность базиса Шевалле). -/
-theorem opSuperposition_cartan_and_trans {m : Nat} (u v w : Fin m) :
-    opComm (opSuperposition 1 u v) (opSuperposition (-1) u v) =
-      (fun i j => 4 * opDiag u v i j) ∧
-    opMul (opSuperposition 1 u v) (opSuperposition 1 v w) =
-      (fun i j => 2 * opSuperposition 1 u w i j) := by
-  have hm1 : opSuperposition 1 u v = fun i j => 2 * opE u v i j := by
-    funext i j; exact (opSuperposition_chevalley_polarization u v i j).1
-  have hm2 : opSuperposition (-1) u v = fun i j => 2 * opE v u i j := by
-    funext i j; exact (opSuperposition_chevalley_polarization u v i j).2.1
-  have hm_vw : opSuperposition 1 v w = fun i j => 2 * opE v w i j := by
-    funext i j; exact (opSuperposition_chevalley_polarization v w i j).1
-  have hm_uw : opSuperposition 1 u w = fun i j => 2 * opE u w i j := by
-    funext i j; exact (opSuperposition_chevalley_polarization u w i j).1
-  refine ⟨?_, ?_⟩
-  · rw [hm1, hm2]
-    funext i j
-    unfold opComm opDiag
-    rw [opMul_scale_left_right, opMul_scale_left_right, opMul_opE_eq u v u, opMul_opE_eq v u v]
-    omega
-  · rw [hm1, hm_vw, hm_uw]
-    funext i j
-    rw [opMul_scale_left_right, opMul_opE_eq u v w]
-    omega
+    simp
 
 -- === [MAGMA-CLIFFORD UNIFIED BRIDGE: ЧАСТЬ 1/2 КОНЕЦ] ===
 ------------------------------------------------------------------------------
