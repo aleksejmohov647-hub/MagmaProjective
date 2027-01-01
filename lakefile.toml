@@ -19,3 +19,6 @@ name = "SkewMagma_ProjectiveOrder"
 
 [[lean_lib]]
 name = "BuildAll"
+
+[[lean_lib]]
+name = "Magma_Clifford_Bridge"
