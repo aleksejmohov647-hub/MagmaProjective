@@ -18,7 +18,7 @@ namespace MagmaProjective
 
 private theorem p2_modP_eq_iff (x y : Int) :
     modP x = modP y ↔ x % 157 = y % 157 := by
-  unfold modP P
+  unfold modP
   have hx0 : 0 ≤ x % 157 := Int.emod_nonneg x (by decide : (157 : Int) ≠ 0)
   have hy0 : 0 ≤ y % 157 := Int.emod_nonneg y (by decide : (157 : Int) ≠ 0)
   constructor
@@ -38,7 +38,7 @@ private theorem p2_modP_zero_iff (x : Int) :
 private theorem p2_modP_mul_left (c x : Int) :
     modP (c * (modP x : Int)) = modP (c * x) := by
   rw [p2_modP_eq_iff]
-  unfold modP P
+  unfold modP
   have hx0 : 0 ≤ x % 157 := Int.emod_nonneg x (by decide : (157 : Int) ≠ 0)
   rw [Int.toNat_of_nonneg hx0, Int.mul_emod, Int.emod_emod, ← Int.mul_emod]
 
@@ -59,7 +59,7 @@ private theorem p2_eq_of_sub_emod_zero (x y : Nat) (hx : x < 157) (hy : y < 157)
       have hpos : 0 ≤ (x : Int) - (y : Int) + 157 := by omega
       have hlt2 : (x : Int) - (y : Int) + 157 < 157 := by omega
       have hshift : ((x : Int) - (y : Int) + 157) % 157 = ((x : Int) - (y : Int)) % 157 := by
-        simpa using Int.add_emod_self ((x : Int) - (y : Int)) 157
+        simp [Int.add_emod_self]
       rw [← hshift, Int.emod_eq_of_lt hpos hlt2]
   omega
 
@@ -68,8 +68,8 @@ private theorem p2_eq_of_sub_emod_zero (x y : Nat) (hx : x < 157) (hy : y < 157)
     ========================================================================== -/
 
 /-- Разностная магма `A_ε(a, b) = ε * (a - b) (mod 157)`. -/
-def diffOpF157 (ε a b : Nat) : Nat :=
-  modP (skewPart (ε : Int) (a : Int) (b : Int))
+def diffOpF157 (ε : Int) (a b : Nat) : Nat :=
+  modP (skewPart ε (a : Int) (b : Int))
 
 /-- Теорема 2.1 (Разложение суперпозиции и изотопия Алберта в `𝔽_157`):
     Для любых `a, b : Nat`:
@@ -78,21 +78,23 @@ def diffOpF157 (ε a b : Nat) : Nat :=
 theorem skewF157_superposition_and_isotopy (a b : Nat) :
     skewOpF157 omega12 a b = modP ((a : Int) * (b : Int) + skewPart 12 (a : Int) (b : Int)) ∧
     skewOpF157 omega12 a b = modP (((a : Int) - 12) * ((b : Int) + 12) + 144) := by
-  refine ⟨rfl, ?_⟩
-  unfold skewOpF157 omega12
-  rw [skewOp_isotopy_form 12 (a : Int) (b : Int)]
-  rfl
+  dsimp only [skewOpF157]
+  refine ⟨?_, ?_⟩
+  · rw [skewOp_canonical_split 12 (a : Int) (b : Int) |>.1]
+    rfl
+  · rw [skewOp_isotopy_form 12 (a : Int) (b : Int)]
+    rfl
 
 /-- Теорема 2.2 (Закон квазигруппы / сократимость разностной магмы `A_12` в `𝔽_157`):
     В отличие от полной суперпозиции `skewOpF157` (вырождающейся на полюсах `12` и `145`),
     чистая разностная магма `diffOpF157 12` строго сократима слева и справа по модулю `157`
     (формирует идеальный латинский квадрат на `{0, ..., 156}`). -/
 theorem diffF157_latin_square_cancellation :
-    (∀ a b₁ b₂ : Nat, b₁ < P → b₂ < P →
+    (∀ a b₁ b₂ : Nat, b₁ < 157 → b₂ < 157 →
       diffOpF157 omega12 a b₁ = diffOpF157 omega12 a b₂ → b₁ = b₂) ∧
-    (∀ a₁ a₂ b : Nat, a₁ < P → a₂ < P →
+    (∀ a₁ a₂ b : Nat, a₁ < 157 → a₂ < 157 →
       diffOpF157 omega12 a₁ b = diffOpF157 omega12 a₂ b → a₁ = a₂) := by
-  unfold diffOpF157 omega12 skewPart P
+  dsimp only [diffOpF157, skewPart]
   refine ⟨?_, ?_⟩
   · intro a b₁ b₂ hb₁ hb₂ h
     have hmul : modP (144 * (12 * ((a : Int) - (b₁ : Int)))) =
@@ -121,14 +123,14 @@ theorem diffF157_latin_square_cancellation :
 
 /-- Теорема 2.3 (Отсутствие двусторонней единицы в `𝔽_157` при кручении `ω = 12`):
     Ни один элемент `e < 157` не может быть двусторонней единицей операции `⋆_12`
-    даже на паре `{0, 1}`. Доказано конструктивно для всех `e < P`. -/
-theorem skewF157_no_two_sided_identity (e : Nat) (he : e < P) :
+    даже на паре `{0, 1}`. Доказано конструктивно для всех `e < 157`. -/
+theorem skewF157_no_two_sided_identity (e : Nat) (he : e < 157) :
     ¬ (skewOpF157 omega12 e 0 = 0 ∧
        skewOpF157 omega12 0 e = 0 ∧
        skewOpF157 omega12 e 1 = 1 ∧
        skewOpF157 omega12 1 e = 1) := by
   intro ⟨he0, _, he1, h1e⟩
-  unfold skewOpF157 omega12 skewOp at he0 he1 h1e
+  dsimp only [skewOpF157, skewOp] at he0 he1 h1e
   have h1 : modP 1 = 1 := rfl
   rw [p2_modP_zero_iff] at he0
   rw [← h1, p2_modP_eq_iff] at he1 h1e
@@ -137,7 +139,6 @@ theorem skewF157_no_two_sided_identity (e : Nat) (he : e < P) :
     have hadd : 2 * (e : Int) = ((e : Int) * 1 + 12 * ((e : Int) - 1)) +
                                 ((1 : Int) * (e : Int) + 12 * (1 - (e : Int))) := by omega
     rw [hadd, Int.add_emod, he1, h1e, ← Int.add_emod, h2]
-  unfold P at he
   have h2lt : 0 ≤ 2 * (e : Int) ∧ 2 * (e : Int) < 314 := by omega
   have hmod2 : (2 * (e : Int)) % 157 = 2 * (e : Int) ∨
                (2 * (e : Int)) % 157 = 2 * (e : Int) - 157 := by
@@ -147,7 +148,7 @@ theorem skewF157_no_two_sided_identity (e : Nat) (he : e < P) :
       have hnonneg : 0 ≤ 2 * (e : Int) - 157 := by omega
       have hlt' : 2 * (e : Int) - 157 < 157 := by omega
       have hshift : (2 * (e : Int) - 157 + 157) % 157 = (2 * (e : Int) - 157) % 157 := by
-        simpa using Int.add_emod_self (2 * (e : Int) - 157) 157
+        simp [Int.add_emod_self]
       have hcancel : 2 * (e : Int) - 157 + 157 = 2 * (e : Int) := by omega
       rw [hcancel] at hshift
       rw [← hshift, Int.emod_eq_of_lt hnonneg hlt']
@@ -157,22 +158,22 @@ theorem skewF157_no_two_sided_identity (e : Nat) (he : e < P) :
 
 /-- Предикат принадлежности подгруппе `H_12 = {x ∈ 𝔽_157^\times | x^12 ≡ 1 (mod 157)}`. -/
 def inSubgroupH12 (x : Nat) : Prop :=
-  0 < x ∧ x < P ∧ (x ^ 12) % P = 1
+  0 < x ∧ x < 157 ∧ (x ^ 12) % 157 = 1
 
 /-- Предикат принадлежности подгруппе Зингера `H_13 = {x ∈ 𝔽_157^\times | x^13 ≡ 1 (mod 157)}`. -/
 def inSingerSubgroupH13 (x : Nat) : Prop :=
-  0 < x ∧ x < P ∧ (x ^ 13) % P = 1
+  0 < x ∧ x < 157 ∧ (x ^ 13) % 157 = 1
 
 /-- Теорема 2.4 (Обструкция подгруппы Зингера `H_13` для полюсного квадрата `144`):
     1) Мультипликативная группа поля `𝔽_157^\times` расщепляется как `157 - 1 = 12 * 13`.
     2) Квадрат полюсов `144 = 12^2 (mod 157)` лежит в подгруппе `H_12` (`144^12 ≡ 1`),
        но строго не попадает в подгруппу Зингера `H_13` (`144^13 ≡ 144 ≠ 1`). -/
 theorem skewF157_singer_obstruction :
-    P - 1 = 12 * 13 ∧
+    157 - 1 = 12 * 13 ∧
     inSubgroupH12 144 ∧
     ¬ inSingerSubgroupH13 144 ∧
-    (144 ^ 13) % P = 144 := by
-  unfold inSubgroupH12 inSingerSubgroupH13 P
+    (144 ^ 13) % 157 = 144 := by
+  unfold inSubgroupH12 inSingerSubgroupH13
   refine ⟨by decide, ⟨by decide, by decide, by decide⟩, ?_, by decide⟩
   intro ⟨_, _, h13⟩
   have hval : (144 ^ 13) % 157 = 144 := by decide
@@ -186,14 +187,14 @@ theorem skewF157_phase_bridge_complete :
     (∀ a b : Nat,
       skewOpF157 omega12 a b = modP ((a : Int) * (b : Int) + skewPart 12 (a : Int) (b : Int)) ∧
       skewOpF157 omega12 a b = modP (((a : Int) - 12) * ((b : Int) + 12) + 144)) ∧
-    ((∀ a b₁ b₂ : Nat, b₁ < P → b₂ < P →
+    ((∀ a b₁ b₂ : Nat, b₁ < 157 → b₂ < 157 →
         diffOpF157 omega12 a b₁ = diffOpF157 omega12 a b₂ → b₁ = b₂) ∧
-      (∀ a₁ a₂ b : Nat, a₁ < P → a₂ < P →
+      (∀ a₁ a₂ b : Nat, a₁ < 157 → a₂ < 157 →
         diffOpF157 omega12 a₁ b = diffOpF157 omega12 a₂ b → a₁ = a₂)) ∧
-    (∀ e : Nat, e < P →
+    (∀ e : Nat, e < 157 →
       ¬ (skewOpF157 omega12 e 0 = 0 ∧ skewOpF157 omega12 0 e = 0 ∧
          skewOpF157 omega12 e 1 = 1 ∧ skewOpF157 omega12 1 e = 1)) ∧
-    (P - 1 = 12 * 13 ∧ inSubgroupH12 144 ∧ ¬ inSingerSubgroupH13 144 ∧ (144 ^ 13) % P = 144) :=
+    (157 - 1 = 12 * 13 ∧ inSubgroupH12 144 ∧ ¬ inSingerSubgroupH13 144 ∧ (144 ^ 13) % 157 = 144) :=
   ⟨skewF157_superposition_and_isotopy,
    diffF157_latin_square_cancellation,
    skewF157_no_two_sided_identity,
