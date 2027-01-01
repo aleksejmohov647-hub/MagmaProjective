@@ -79,7 +79,7 @@ private theorem p2_skewOpF157_eq_modP (ε : Int) (a b : Nat) :
     exact Int.toNat_of_nonneg (Int.emod_nonneg _ (by decide : (157 : Int) ≠ 0))
   unfold skewOp
   rw [ha, hb, Int.add_emod, Int.mul_emod, Int.emod_emod, Int.emod_emod, ← Int.mul_emod,
-      Int.mul_emod ε, Int.sub_emod, Int.emod_emod, Int.emod_emod, ← Int.sub_emod]
+      Int.mul_emod ε, Int.sub_emod, Int.emod_emod, Int.emod_emod]
 
 /-! ==========================================================================
     I. СУПЕРПОЗИЦИЯ И СОКРАТИМОСТЬ РАЗНОСТНОЙ МАГМЫ В `𝔽_157`
