@@ -15,4 +15,7 @@ name = "SkewMagma_F157_Part1"
 name = "SkewMagma_F157_Part2"
 
 [[lean_lib]]
+name = "SkewMagma_ProjectiveOrder"
+
+[[lean_lib]]
 name = "BuildAll"
