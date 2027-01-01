@@ -137,7 +137,8 @@ private theorem opMul_opE_eq {m : Nat} (u v w : Fin m) :
           rw [ite_eq_right hkv, ite_eq_right hkne]
           omega
       simp only [hterm]
-      rw [foldl_nat_indicator m v.val, ite_eq_left v.isLt, ite_eq_left rfl]
+      rw [foldl_nat_indicator m v.val, ite_eq_left v.isLt, ite_eq_left trivial]
+
     · simp only [hiu, hjw, true_and, and_false, ↓reduceIte, Int.mul_zero]
       exact foldl_nat_zero m (fun _ => 0) (fun _ _ => rfl)
   · simp only [hiu, false_and, ↓reduceIte, Int.zero_mul]
