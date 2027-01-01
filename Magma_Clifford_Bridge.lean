@@ -124,34 +124,29 @@ private theorem opMul_opE_eq {m : Nat} (u v w : Fin m) :
   by_cases hiu : i = u
   · by_cases hjw : j = w
     · subst hiu; subst hjw
+      simp only [true_and, and_true]
       have hterm : ∀ (k : Fin m),
-          (if i = i ∧ k = v then (1 : Int) else 0) * (if k = v ∧ j = j then 1 else 0) =
+          (if k = v then (1 : Int) else 0) * (if k = v then 1 else 0) =
             if k.val = v.val then 1 else 0 := by
         intro k
         by_cases hkv : k.val = v.val
         · have hkeq : k = v := Fin.ext hkv
-          rw [ite_eq_left hkv, ite_eq_left ⟨rfl, hkeq⟩, ite_eq_left ⟨hkeq, rfl⟩]
+          rw [ite_eq_left hkv, ite_eq_left hkeq]
           omega
         · have hkne : k ≠ v := fun h => hkv (congrArg Fin.val h)
-          rw [ite_eq_right hkv, ite_eq_right (fun h : i = i ∧ k = v => hkne h.2),
-              ite_eq_right (fun h : k = v ∧ j = j => hkne h.1)]
+          rw [ite_eq_right hkv, ite_eq_right hkne]
           omega
       simp only [hterm]
-      rw [foldl_nat_indicator m v.val, ite_eq_left v.isLt, ite_eq_left (⟨rfl, rfl⟩ : i = i ∧ j = j)]
-    · simp only [hiu, hjw, and_false, ↓reduceIte]
-      have hterm : ∀ (k : Fin m),
-          (if u = u ∧ k = v then (1 : Int) else 0) * (if k = v ∧ j = w then 1 else 0) =
-            (fun _ => (0 : Int)) k.val := by
-        intro k; simp [hjw]
-      simp only [hterm]
+      rw [foldl_nat_indicator m v.val, ite_eq_left v.isLt, ite_eq_left rfl]
+    · simp only [hiu, hjw, true_and, and_false, ↓reduceIte, Int.mul_zero]
       exact foldl_nat_zero m (fun _ => 0) (fun _ _ => rfl)
-  · simp only [hiu, false_and, ↓reduceIte]
-    have hterm : ∀ (k : Fin m),
-        (if i = u ∧ k = v then (1 : Int) else 0) * (if k = v ∧ j = w then 1 else 0) =
-          (fun _ => (0 : Int)) k.val := by
-      intro k; simp [hiu]
-    simp only [hterm]
+  · simp only [hiu, false_and, ↓reduceIte, Int.zero_mul]
     exact foldl_nat_zero m (fun _ => 0) (fun _ _ => rfl)
+
+private theorem scale2_mul (x y : Int) : (2 * x) * (2 * y) = 4 * (x * y) := by
+  rw [Int.mul_assoc 2 x (2 * y), ← Int.mul_assoc x 2 y, Int.mul_comm x 2,
+      Int.mul_assoc 2 x y, ← Int.mul_assoc 2 2 (x * y)]
+  rfl
 
 private theorem opMul_scale_left_right {m : Nat} (A B : OpMat m) (i j : Fin m) :
     opMul (fun p q => 2 * A p q) (fun p q => 2 * B p q) i j = 4 * opMul A B i j := by
@@ -169,7 +164,7 @@ private theorem opMul_scale_left_right {m : Nat} (A B : OpMat m) (i j : Fin m) :
   | succ k ih =>
     rw [Fin.foldl_succ_last, Fin.foldl_succ_last]
     dsimp only [Fin.val_castSucc, Fin.val_last]
-    rw [ih (Nat.le_of_succ_le hn)]
+    rw [ih (Nat.le_of_succ_le hn), scale2_mul]
     omega
 
 -- === [MAGMA-CLIFFORD UNIFIED BRIDGE: ЧАСТЬ 1/2 КОНЕЦ] ===
