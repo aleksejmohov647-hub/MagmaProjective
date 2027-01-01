@@ -113,6 +113,58 @@ theorem skewAssoc_zero_on_boolean_ends (ε a b : Int) (ha : a = 0 ∨ a = 1) :
   rw [skewAssoc_closed_form]
   rcases ha with rfl | rfl <;> simp
 
+skewPart_cancellation (ε : Int) (hε : ε ≠ 0) :
+    (∀ a b₁ b₂ : Int, skewPart ε a b₁ = skewPart ε a b₂ → b₁ = b₂) ∧
+    (∀ a₁ a₂ b : Int, skewPart ε a₁ b = skewPart ε a₂ b → a₁ = a₂) := by
+  unfold skewPart
+  refine ⟨?_, ?_⟩
+  · intro a b₁ b₂ h
+    have hdiff : ε * (b₂ - b₁) = 0 := by
+      have hs : ε * (b₂ - b₁) = ε * (a - b₁) - ε * (a - b₂) := by
+        rw [Int.mul_sub, Int.mul_sub, Int.mul_sub]
+        omega
+      omega
+    rcases Int.mul_eq_zero.mp hdiff with hz | hb
+    · exact False.elim (hε hz)
+    · omega
+  · intro a₁ a₂ b h
+    have hdiff : ε * (a₁ - a₂) = 0 := by
+      have hs : ε * (a₁ - a₂) = ε * (a₁ - b) - ε * (a₂ - b) := by
+        rw [Int.mul_sub, Int.mul_sub, Int.mul_sub]
+        omega
+      omega
+    rcases Int.mul_eq_zero.mp hdiff with hz | ha
+    · exact False.elim (hε hz)
+    · omega
+
+/-- Теорема 3.5 (Универсальная лемма модульного сдвига аргументов):
+    Сдвиг левого или правого аргумента на величину вида `m * k` выносит
+    слагаемое, строго кратное `m` (мгновенная редукция `mod P` без ручной алгебры). -/
+theorem skewOp_shift_mul (ε a b m k : Int) :
+    skewOp ε (a + m * k) b = skewOp ε a b + m * (k * (b + ε)) ∧
+    skewOp ε a (b + m * k) = skewOp ε a b + m * (k * (a - ε)) := by
+  unfold skewOp
+  refine ⟨?_, ?_⟩
+  · have h1 : (a + m * k) * b = a * b + m * (k * b) := by
+      rw [Int.add_mul, Int.mul_assoc m k b]
+    have h2 : ε * ((a + m * k) - b) = ε * (a - b) + m * (k * ε) := by
+      have hs : (a + m * k) - b = (a - b) + m * k := by omega
+      rw [hs, Int.mul_add, ← Int.mul_assoc ε m k, Int.mul_comm ε m, Int.mul_assoc m ε k, Int.mul_comm ε k]
+    have h3 : m * (k * (b + ε)) = m * (k * b) + m * (k * ε) := by
+      rw [Int.mul_add, Int.mul_add]
+    rw [h1, h2, h3]
+    omega
+  · have h1 : a * (b + m * k) = a * b + m * (k * a) := by
+      rw [Int.mul_add, ← Int.mul_assoc a m k, Int.mul_comm a m, Int.mul_assoc m a k, Int.mul_comm a k]
+    have h2 : ε * (a - (b + m * k)) = ε * (a - b) - m * (k * ε) := by
+      have hs : a - (b + m * k) = (a - b) - m * k := by omega
+      rw [hs, Int.mul_sub, ← Int.mul_assoc ε m k, Int.mul_comm ε m, Int.mul_assoc m ε k, Int.mul_comm ε k]
+    have h3 : m * (k * (a - ε)) = m * (k * a) - m * (k * ε) := by
+      rw [Int.mul_sub, Int.mul_sub]
+    rw [h1, h2, h3]
+    omega
+
+------------------------------------------------------------------------------
 /-! ==========================================================================
     III. СУПЕРПОЗИЦИЯ МАГМ, АФФИННАЯ ИЗОТОПИЯ И ЗАКОН КВАЗИГРУППЫ РАЗНОСТНОЙ МАГМЫ
     ========================================================================== -/
@@ -164,13 +216,7 @@ theorem skewPart_medial (ε a b c d : Int) :
     skewPart ε (skewPart ε a b) (skewPart ε c d) =
       skewPart ε (skewPart ε a c) (skewPart ε b d) := by
   unfold skewPart
-  have h1 : ε * (ε * (a - b) - ε * (c - d)) =
-      ε * (ε * a) - ε * (ε * b) - (ε * (ε * c) - ε * (ε * d)) := by
-    rw [Int.mul_sub, Int.mul_sub, Int.mul_sub, Int.mul_sub]
-  have h2 : ε * (ε * (a - c) - ε * (b - d)) =
-      ε * (ε * a) - ε * (ε * c) - (ε * (ε * b) - ε * (ε * d)) := by
-    rw [Int.mul_sub, Int.mul_sub, Int.mul_sub, Int.mul_sub]
-  rw [h1, h2]
+  simp only [Int.mul_sub]
   omega
 
 /-- Теорема 3.4 (Закон сократимости / свойство квазигруппы для разностной магмы):
@@ -185,7 +231,7 @@ theorem skewPart_cancellation (ε : Int) (hε : ε ≠ 0) :
   · intro a b₁ b₂ h
     have hdiff : ε * (b₂ - b₁) = 0 := by
       have hs : ε * (b₂ - b₁) = ε * (a - b₁) - ε * (a - b₂) := by
-        rw [Int.mul_sub, Int.mul_sub, Int.mul_sub]
+        simp only [Int.mul_sub]
         omega
       omega
     rcases Int.mul_eq_zero.mp hdiff with hz | hb
@@ -194,7 +240,7 @@ theorem skewPart_cancellation (ε : Int) (hε : ε ≠ 0) :
   · intro a₁ a₂ b h
     have hdiff : ε * (a₁ - a₂) = 0 := by
       have hs : ε * (a₁ - a₂) = ε * (a₁ - b) - ε * (a₂ - b) := by
-        rw [Int.mul_sub, Int.mul_sub, Int.mul_sub]
+        simp only [Int.mul_sub]
         omega
       omega
     rcases Int.mul_eq_zero.mp hdiff with hz | ha
@@ -215,7 +261,7 @@ theorem skewOp_shift_mul (ε a b m k : Int) :
       have hs : (a + m * k) - b = (a - b) + m * k := by omega
       rw [hs, Int.mul_add, ← Int.mul_assoc ε m k, Int.mul_comm ε m, Int.mul_assoc m ε k, Int.mul_comm ε k]
     have h3 : m * (k * (b + ε)) = m * (k * b) + m * (k * ε) := by
-      rw [Int.mul_add, Int.mul_add]
+      simp only [Int.mul_add]
     rw [h1, h2, h3]
     omega
   · have h1 : a * (b + m * k) = a * b + m * (k * a) := by
@@ -224,7 +270,10 @@ theorem skewOp_shift_mul (ε a b m k : Int) :
       have hs : a - (b + m * k) = (a - b) - m * k := by omega
       rw [hs, Int.mul_sub, ← Int.mul_assoc ε m k, Int.mul_comm ε m, Int.mul_assoc m ε k, Int.mul_comm ε k]
     have h3 : m * (k * (a - ε)) = m * (k * a) - m * (k * ε) := by
-      rw [Int.mul_sub, Int.mul_sub]
+      simp only [Int.mul_sub]
     rw [h1, h2, h3]
     omega
 
+end MagmaProjective
+-- === [SKEW-MAGMA ALGEBRA SECTION III END] ===
+------------------------------------------------------------------------------
