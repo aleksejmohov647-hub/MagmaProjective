@@ -68,13 +68,7 @@ private theorem p2_eq_of_sub_emod_zero (x y : Nat) (hx : x < 157) (hy : y < 157)
   omega
 
 private theorem p2_skewOpF157_eq_modP (ε : Int) (a b : Nat) :
-    skewOpF157 ε a b = modP (skewOp ε (a : Int) (b : Int)) := by
-  unfold skewOpF157 skewOp
-  rw [p2_modP_eq_iff, p2_modP_def, p2_modP_def]
-  have ha0 : 0 ≤ (a : Int) % 157 := Int.emod_nonneg _ (by decide : (157 : Int) ≠ 0)
-  have hb0 : 0 ≤ (b : Int) % 157 := Int.emod_nonneg _ (by decide : (157 : Int) ≠ 0)
-  rw [Int.toNat_of_nonneg ha0, Int.toNat_of_nonneg hb0]
-  simp only [Int.add_emod, Int.mul_emod, Int.sub_emod, Int.emod_emod]
+    skewOpF157 ε a b = modP (skewOp ε (a : Int) (b : Int)) := rfl
 
 /-! ==========================================================================
     I. СУПЕРПОЗИЦИЯ И СОКРАТИМОСТЬ РАЗНОСТНОЙ МАГМЫ В `𝔽_157`
