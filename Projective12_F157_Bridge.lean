@@ -2,7 +2,7 @@
   Projective12_F157_Bridge.lean
   Этап II (Задачи II.1, II.2, II.3):
   1) Конструктивная биекция `Fin 52 × Fin 3 ↔ 𝔽_157^×` на чистом `Init`
-     (без `Batteries`/`Mathlib`, с типизированным `orbitElem : Fin 52 → Fin 3 → Fin 157`).
+     (на базе `List` для мгновенной редукции `decide` в Lean 4.37.1).
   2) Масштабируемость разностной магмы `diffOpF157 12` на `Fin 157`
      и инвариантность относительно группы `H₃ = {1, 12, 144}`.
   3) Полный геометрически замкнутый интерфейс `H3OrbitCarrier12` для
@@ -26,20 +26,15 @@ def repH3 (x : Nat) : Nat :=
   let x2 := mul 144 x
   Nat.min x (Nat.min x1 x2)
 
-/-- Массив из 52 минимальных представителей классов `𝔽_157^× / H₃`. -/
-def cosetRepsArr : Array Nat :=
-  ((List.range 156).filterMap fun i =>
+/-- Список из 52 минимальных представителей классов `𝔽_157^× / H₃`. -/
+def cosetRepsList : List Nat :=
+  (List.range 156).filterMap fun i =>
     let x := i + 1
-    if repH3 x = x then some x else none).toArray
-
-theorem cosetRepsArr_size : cosetRepsArr.size = 52 := by
-  decide
+    if repH3 x = x then some x else none
 
 /-- Прямое отображение индекса орбиты `j : Fin 52` в представителя класса `H₃`. -/
 def orbitToRep (j : Fin 52) : Nat :=
-  cosetRepsArr[j.val]'(by
-    rw [cosetRepsArr_size]
-    exact j.isLt)
+  cosetRepsList.getD j.val 0
 
 /-- Типизированный элемент `s : Fin 3` внутри `j`-й орбиты подгруппы `H₃ = {1, 12, 144}`. -/
 def orbitElem (j : Fin 52) (s : Fin 3) : Fin 157 :=
@@ -59,18 +54,13 @@ def findOrbitIdx (r : Nat) : Option (Fin 52) :=
   findOrbitAux r 52
 
 /-- Таблица обратного отображения `x ∈ {0..156} ↦ Option (Fin 52)`. -/
-def unitToOrbitArr : Array (Option (Fin 52)) :=
-  (List.range 157).toArray.map fun x =>
+def unitToOrbitList : List (Option (Fin 52)) :=
+  (List.range 157).map fun x =>
     if x = 0 then none else findOrbitIdx (repH3 x)
-
-theorem unitToOrbitArr_size : unitToOrbitArr.size = 157 := by
-  decide
 
 /-- Обратное отображение элемента `x : Fin 157` в индекс орбиты `Option (Fin 52)`. -/
 def elemToOrbit (x : Fin 157) : Option (Fin 52) :=
-  unitToOrbitArr[x.val]'(by
-    rw [unitToOrbitArr_size]
-    exact x.isLt)
+  unitToOrbitList.getD x.val none
 
 /-- Теорема II.1 (Полная двусторонняя биекция `Fin 52 × Fin 3 ↔ 𝔽_157^×`):
     1) Неподвижная точка `0` отображается в `none` (`∞`).
@@ -78,6 +68,8 @@ def elemToOrbit (x : Fin 157) : Option (Fin 52) :=
        и однозначно восстанавливает индекс орбиты `j`.
     3) Каждый ненулевой элемент `x : Fin 157` попадает ровно в одну `H₃`-орбиту. -/
 theorem orbit_encoding_roundtrip :
+    cosetRepsList.length = 52 ∧
+    unitToOrbitList.length = 157 ∧
     elemToOrbit ⟨0, by decide⟩ = none ∧
     (∀ (j : Fin 52) (s : Fin 3),
       (orbitElem j s).val ≠ 0 ∧
@@ -104,7 +96,12 @@ theorem diffOpF157_scale_equivariant (g a b : Nat) :
       (12 : Int) * (((g * a : Nat) : Int) - ((g * b : Nat) : Int)) =
       (g : Int) * (12 * ((a : Int) - (b : Int))) := by
     push_cast
-    rw [Int.mul_sub, ← Int.mul_assoc, Int.mul_comm 12 (g : Int), Int.mul_assoc]
+    rw [Int.mul_sub, Int.mul_sub,
+        ← Int.mul_assoc 12 (g : Int) (a : Int),
+        ← Int.mul_assoc 12 (g : Int) (b : Int),
+        Int.mul_comm 12 (g : Int),
+        Int.mul_assoc (g : Int) 12 (a : Int),
+        Int.mul_assoc (g : Int) 12 (b : Int)]
   rw [hmul_mod, hcast]
 
 /-- Следствие II.2б (Инвариантность разностной магмы под действием группы `H₃`):
