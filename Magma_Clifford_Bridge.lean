@@ -247,7 +247,7 @@ theorem unified_projective_magma_clifford_bridge :
 
 -- === [MAGMA-CLIFFORD UNIFIED BRIDGE END] ===
 ------------------------------------------------------------------------------
-  -- === [MAGMA-CLIFFORD PROJECTIVE IMMERSION: БЛОК 1 НАЧАЛО] ===
+-- === [MAGMA-CLIFFORD PROJECTIVE IMMERSION: БЛОК 1 НАЧАЛО] ===
 
 /-! ==========================================================================
     IV. ПОГРУЖЕНИЕ ПРОЕКТИВНЫХ ПЛОСКОСТЕЙ PG(2, q) И ВЫХОД `F_q` ИЗ `so(N(q))`
@@ -261,65 +261,62 @@ structure ProjectivePlaneShell (q : Nat) where
     Fin.foldl (shellSize q) (fun acc p => acc + if inc l p then 1 else 0) 0 = q + 1
   point_degree : ∀ p : Fin (shellSize q),
     Fin.foldl (shellSize q) (fun acc l => acc + if inc l p then 1 else 0) 0 = q + 1
-  two_points_unique_line : ∀ p₁ p₂ : Fin (shellSize q), p₁ ≠ p₂ →
-    ∃ l : Fin (shellSize q), (inc l p₁ = true ∧ inc l p₂ = true) ∧
-      ∀ l' : Fin (shellSize q), (inc l' p₁ = true ∧ inc l' p₂ = true) → l' = l
-  two_lines_unique_point : ∀ l₁ l₂ : Fin (shellSize q), l₁ ≠ l₂ →
-    ∃ p : Fin (shellSize q), (inc l₁ p = true ∧ inc l₂ p = true) ∧
-      ∀ p' : Fin (shellSize q), (inc l₁ p' = true ∧ inc l₂ p' = true) → p' = p
+  two_points_unique_line : ∀ p1 p2 : Fin (shellSize q), p1 ≠ p2 →
+    ∃ l : Fin (shellSize q), (inc l p1 = true ∧ inc l p2 = true) ∧
+      ∀ l' : Fin (shellSize q), (inc l' p1 = true ∧ inc l' p2 = true) → l' = l
+  two_lines_unique_point : ∀ l1 l2 : Fin (shellSize q), l1 ≠ l2 →
+    ∃ p : Fin (shellSize q), (inc l1 p = true ∧ inc l2 p = true) ∧
+      ∀ p' : Fin (shellSize q), (inc l1 p' = true ∧ inc l2 p' = true) → p' = p
 
-/-- Вычислимый поиск прямой через `Fin.foldl` (без `Classical.choose` и аксиомы выбора). -/
+/-- Вычислимый поиск прямой через `Fin.foldl` (без аксиомы выбора). -/
 def findLineOfPoints {q : Nat} (Π : ProjectivePlaneShell q)
-    (p₁ p₂ : Fin (shellSize q)) : Fin (shellSize q) :=
+    (p1 p2 : Fin (shellSize q)) : Fin (shellSize q) :=
   Fin.foldl (shellSize q)
-    (fun acc l => if Π.inc l p₁ && Π.inc l p₂ then l else acc)
+    (fun acc l => if Π.inc l p1 && Π.inc l p2 then l else acc)
     ⟨0, shellSize_pos q⟩
 
-/-- Конструктивная проективная магма секущих `secantMagma Π p₁ p₂`:
-    для `p₁ ≠ p₂` вычислимо находит соединяющую прямую,
-    а на диагонали `p₁ = p₂` замыкается разностной квазигруппой `diffOpShell q`. -/
+/-- Конструктивная проективная магма секущих `secantMagma Π p1 p2`. -/
 def secantMagma {q : Nat} (Π : ProjectivePlaneShell q)
-    (p₁ p₂ : Fin (shellSize q)) : Fin (shellSize q) :=
-  if p₁ = p₂ then
-    ⟨diffOpShell q p₁.val p₂.val, Nat.mod_lt _ (shellSize_pos q)⟩
+    (p1 p2 : Fin (shellSize q)) : Fin (shellSize q) :=
+  if p1 = p2 then
+    ⟨diffOpShell q p1.val p2.val, Nat.mod_lt _ (shellSize_pos q)⟩
   else
-    findLineOfPoints Π p₁ p₂
+    findLineOfPoints Π p1 p2
 
 /-- Теорема корректности конструктивного поиска прямой `findLineOfPoints`. -/
 theorem findLineOfPoints_spec {q : Nat} (Π : ProjectivePlaneShell q)
-    (p₁ p₂ : Fin (shellSize q)) (hne : p₁ ≠ p₂) :
-    Π.inc (findLineOfPoints Π p₁ p₂) p₁ = true ∧
-    Π.inc (findLineOfPoints Π p₁ p₂) p₂ = true := by
-  obtain ⟨l₀, ⟨hl1, hl2⟩, huniq⟩ := Π.two_points_unique_line p₁ p₂ hne
+    (p1 p2 : Fin (shellSize q)) (hne : p1 ≠ p2) :
+    Π.inc (findLineOfPoints Π p1 p2) p1 = true ∧
+    Π.inc (findLineOfPoints Π p1 p2) p2 = true := by
+  obtain ⟨l0, ⟨hl1, hl2⟩, huniq⟩ := Π.two_points_unique_line p1 p2 hne
   have hfold : ∀ (n : Nat) (hn : n ≤ shellSize q),
       Fin.foldl n (fun acc (l : Fin n) =>
-        let l' : Fin (shellSize q) := ⟨l.val, Nat.lt_of_lt_of_le l.isLt hn⟩
-        if Π.inc l' p₁ && Π.inc l' p₂ then l' else acc) ⟨0, shellSize_pos q⟩ =
-      if l₀.val < n then l₀ else ⟨0, shellSize_pos q⟩ := by
+        if Π.inc ⟨l.val, Nat.lt_of_lt_of_le l.isLt hn⟩ p1 &&
+           Π.inc ⟨l.val, Nat.lt_of_lt_of_le l.isLt hn⟩ p2 then
+          ⟨l.val, Nat.lt_of_lt_of_le l.isLt hn⟩
+        else acc) ⟨0, shellSize_pos q⟩ =
+      if l0.val < n then l0 else ⟨0, shellSize_pos q⟩ := by
     intro n; induction n with
     | zero => intro _; rfl
     | succ d ih =>
       intro hn; rw [Fin.foldl_succ_last]; dsimp only [Fin.val_castSucc, Fin.val_last]
       rw [ih (Nat.le_of_succ_le hn)]
-      let ld : Fin (shellSize q) := ⟨d, hn⟩
-      by_cases hld : Π.inc ld p₁ && Π.inc ld p₂ = true
+      by_cases hld : Π.inc ⟨d, hn⟩ p1 && Π.inc ⟨d, hn⟩ p2 = true
       · rw [ite_eq_left hld]
-        have hinc := Bool.and_eq_true_iff.mp hld
-        have heq : ld = l₀ := huniq ld hinc
-        have hd_eq : l₀.val = d := (congrArg Fin.val heq).symm
-        rw [ite_eq_left (by omega : l₀.val < d + 1), heq]
+        have heq : (⟨d, hn⟩ : Fin (shellSize q)) = l0 := huniq ⟨d, hn⟩ (Bool.and_eq_true_iff.mp hld)
+        have hd_eq : l0.val = d := (congrArg Fin.val heq).symm
+        rw [ite_eq_left (by omega : l0.val < d + 1), heq]
       · rw [ite_eq_right hld]
-        by_cases hlt : l₀.val < d
-        · rw [ite_eq_left hlt, ite_eq_left (by omega : l₀.val < d + 1)]
+        by_cases hlt : l0.val < d
+        · rw [ite_eq_left hlt, ite_eq_left (by omega : l0.val < d + 1)]
         · rw [ite_eq_right hlt, ite_eq_right]
           intro hlt1
-          have hd_eq : l₀.val = d := by omega
-          have heq : ld = l₀ := Fin.ext hd_eq.symm
+          have heq : (⟨d, hn⟩ : Fin (shellSize q)) = l0 := Fin.ext (by omega)
           apply hld; rw [heq]; exact Bool.and_eq_true_iff.mpr ⟨hl1, hl2⟩
   have hres := hfold (shellSize q) (Nat.le_refl _)
-  rw [ite_eq_left l₀.isLt] at hres
-  change Fin.foldl (shellSize q) (fun acc l => if Π.inc l p₁ && Π.inc l p₂ then l else acc)
-    ⟨0, shellSize_pos q⟩ = l₀ at hres
+  rw [ite_eq_left l0.isLt] at hres
+  change Fin.foldl (shellSize q) (fun acc l => if Π.inc l p1 && Π.inc l p2 then l else acc)
+    ⟨0, shellSize_pos q⟩ = l0 at hres
   rw [hres]; exact ⟨hl1, hl2⟩
 
 /-- Симметрический дефект оператора `M : OpMat m` и предикат `IsOpSkew` (`∈ so(m)`). -/
@@ -342,4 +339,4 @@ theorem frobenius_escapes_so_for_all_q (q : Nat) :
 
 end MagmaProjective
 -- === [MAGMA-CLIFFORD UNIFIED BRIDGE END] ===
-  
+ 
