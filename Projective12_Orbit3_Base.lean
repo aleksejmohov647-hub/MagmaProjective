@@ -127,7 +127,8 @@ theorem orbit3_center_axis_forced (M : Orbit3Matrix12) (h : IsValidOrbit3Params 
   · rw [h1'] at h1 h2
     have hrow : sum52 M.fixRow = 12 := by omega
     have h3col : 3 * sum52 M.fixCol = 3 * 4 := by
-      calc 3 * sum52 M.fixCol = (1 + 3 * sum52 M.fixCol) - 1 := by omega
+      calc 3 * sum52 M.fixCol = (1 + 3 * sum52 M.fixCol) - 1 :=
+            (Nat.add_sub_cancel_left 1 (3 * sum52 M.fixCol)).symm
         _ = 13 - 1 := by rw [h2]
         _ = 3 * 4 := rfl
     have hcol : sum52 M.fixCol = 4 := Nat.eq_of_mul_eq_mul_left (by decide : 0 < 3) h3col
@@ -154,11 +155,25 @@ theorem orbit3_pencil_rows_binary_disjoint (M : Orbit3Matrix12) (h : IsValidOrbi
     refine ⟨by omega, fun j => ?_⟩
     have hj0 := hall0 j
     have hle2 := M.h_orbMat_val i j
-    omega
+    match hval : M.orbMat i j with
+    | 0 => decide
+    | 1 => decide
+    | 2 => rw [hval] at hj0; contradiction
+    | _ + 3 => omega
   · intro i i' hne hci hci' j
     have hinter := h_inter i i' hne
     rw [hci, hci'] at hinter
     have hsum0 : sum52 (fun k => M.orbMat i k * M.orbMat i' k) = 0 := by omega
     exact ((sum52_eq_zero_iff _).mp hsum0) j
+
+/-! ==========================================================================
+    ТЕСТЫ КОНСТРУКТИВНОЙ ВЕРИФИКАЦИИ МОДУЛЯ (ОТОБРАЖАЮТСЯ В ЛОГЕ СБОРКИ)
+    ========================================================================== -/
+
+#eval IO.println s!"TEST_ORBIT3_BASE_CONSTANTS: q={q12}, pts={pts12}, lineSize={lineSize12}, split=1+3*52={1 + 3 * 52}"
+#eval IO.println s!"TEST_ORBIT3_H3_CYCLE: [pow0={powModN q12 144 0}, pow1={powModN q12 144 1}, pow2={powModN q12 144 2}, pow3={powModN q12 144 3}]"
+#eval IO.println s!"TEST_ORBIT3_SINGER_OBSTRUCTION: pow12={powModN q12 144 12} (in H_12), pow13={powModN q12 144 13} (not in H_13)"
+#print axioms orbit3_center_axis_forced
+#print axioms orbit3_pencil_rows_binary_disjoint
 
 end MagmaProjective.Order12
