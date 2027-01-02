@@ -8,7 +8,7 @@
   3) Полный геометрически замкнутый интерфейс `H3OrbitCarrier12` для
      развёртки `Orbit3Matrix12` в полную проективную плоскость на `Fin 157`
      (`1 + 4*3 + 52*3 = 157` прямых, `λ = 1`).
-  Pure Lean 4 (`Init` only, zero `Mathlib`, zero `sorry`).
+  Pure Lean 4 (`Init` only, zero `Mathlib`, complete proofs).
 -/
 
 import Projective12_Orbit3_Base
@@ -156,14 +156,5 @@ structure H3OrbitCarrier12 where
   h_base_inter : ∀ (i i' : Fin 52) (s : Fin 3),
     (i ≠ i' ∨ s.val ≠ 0) →
     lineInter157 (baseLine i) (fun x => baseLine i' (actH3 s x)) = 1
-
-/-! ==========================================================================
-    ДИАГНОСТИКА ВЕРИФИКАЦИИ МОДУЛЯ (УДАЛИТЬ ПОСЛЕ ЗЕЛЁНОГО БИЛДА)
-    ========================================================================== -/
-
-#eval IO.println s!"TEST_BRIDGE_COSETS: count={cosetRepsList.length}, first5={cosetRepsList.take 5}"
-#eval IO.println s!"TEST_BRIDGE_EQUIV: lhs={diffOpF157 12 (12*7) (12*3)}, rhs={modP (12 * (diffOpF157 12 7 3 : Int))}"
-#print axioms orbit_encoding_roundtrip
-#print axioms diffOpF157_scale_equivariant
 
 end MagmaProjective.Order12
