@@ -861,6 +861,14 @@ theorem test_rup_valid_unsat :
 end MagmaProjective.Lrat
 
 -- ============================================================================
+-- ИСПРАВЛЕНИЕ ТЕСТА LRAT И ЗАКРЫТИЕ ПРОСТРАНСТВА ИМЁН LRAT
+-- ============================================================================
+
+#eval! IO.println s!"TEST_LRAT_SOUND_VALID_UNSAT: {verifyProof testValidDB [LratStep.add 3 [1], LratStep.del [], LratStep.add 4 [] [2, 3]]}"
+
+end MagmaProjective.Lrat
+
+-- ============================================================================
 -- БЛОК ЭТАПА IV (Задачи IV.1–IV.2): Магматический фильтр и полюсная бифуркация
 -- ============================================================================
 
@@ -875,12 +883,20 @@ def assocDefect12 (a b c : Nat) : Nat :=
   let rhs := diffOpF157 12 a (diffOpF157 12 b c)
   diffOpF157 12 lhs rhs
 
+/-- Вспомогательная редукция модуля для разности после умножения на 12. -/
+theorem mod157_mul12_sub_left (x c : Int) :
+    (12 * (x % 157 - c)) % 157 = (12 * (x - c)) % 157 := by
+  rw [Int.mul_emod, Int.sub_emod, Int.emod_emod, ← Int.sub_emod, ← Int.mul_emod]
+
+theorem mod157_mul12_sub_right (a y : Int) :
+    (12 * (a - y % 157)) % 157 = (12 * (a - y)) % 157 := by
+  rw [Int.mul_emod, Int.sub_emod, Int.emod_emod, ← Int.sub_emod, ← Int.mul_emod]
+
 /-- Аналитическое тождество ассоциатора в `diffOpF157 12` (Задача IV.1):
-    `(a ⊖₁₂ b) ⊖₁₂ c = a ⊖₁₂ (b ⊖₁₂ c)` тогда и только тогда, когда `a ≡ c (mod 157)`.
-    Редуцирует кубический перебор `O(|L|³)` к квадратичной проверке `O(|L|²)`. -/
+    `(a ⊖₁₂ b) ⊖₁₂ c = a ⊖₁₂ (b ⊖₁₂ c)` тогда и только тогда, когда `a ≡ c (mod 157)`. -/
 theorem assocDefect12_eq_zero_iff (a b c : Nat) :
     assocDefect12 a b c = 0 ↔ modP ((a : Int) - (c : Int)) = 0 := by
-  unfold assocDefect12 diffOpF157 skewPart modP
+  dsimp only [assocDefect12, diffOpF157, skewPart, modP]
   have hP : (P : Int) = 157 := rfl
   rw [hP]
   have h1 : 0 ≤ (12 * ((a : Int) - (b : Int))) % 157 := Int.emod_nonneg _ (by decide)
@@ -888,21 +904,13 @@ theorem assocDefect12_eq_zero_iff (a b c : Nat) :
   have hlhs :
       (12 * ((((12 * ((a : Int) - (b : Int))) % 157).toNat : Int) - (c : Int))) % 157 =
       (144 * (a : Int) - 144 * (b : Int) - 12 * (c : Int)) % 157 := by
-    rw [Int.toNat_of_nonneg h1]
-    have hm : (12 * (((12 * ((a : Int) - (b : Int))) % 157) - (c : Int))) % 157 =
-              (12 * ((12 * ((a : Int) - (b : Int))) - (c : Int))) % 157 := by
-      rw [Int.sub_emod, Int.emod_emod, ← Int.sub_emod, Int.mul_emod, Int.emod_emod, ← Int.mul_emod]
-    rw [hm]
+    rw [Int.toNat_of_nonneg h1, mod157_mul12_sub_left]
     congr 1
     omega
   have hrhs :
       (12 * ((a : Int) - (((12 * ((b : Int) - (c : Int))) % 157).toNat : Int))) % 157 =
       (12 * (a : Int) - 144 * (b : Int) + 144 * (c : Int)) % 157 := by
-    rw [Int.toNat_of_nonneg h2]
-    have hm : (12 * ((a : Int) - ((12 * ((b : Int) - (c : Int))) % 157))) % 157 =
-              (12 * ((a : Int) - (12 * ((b : Int) - (c : Int))))) % 157 := by
-      rw [Int.sub_emod, Int.emod_emod, ← Int.sub_emod, Int.mul_emod, Int.emod_emod, ← Int.mul_emod]
-    rw [hm]
+    rw [Int.toNat_of_nonneg h2, mod157_mul12_sub_right]
     congr 1
     omega
   have h3 : 0 ≤ (12 * ((((12 * ((a : Int) - (b : Int))) % 157).toNat : Int) - (c : Int))) % 157 :=
@@ -944,12 +952,12 @@ def poleBifurcationProfile (L : List Nat) : Nat × Nat :=
   (diffMultiplicity L 12, diffMultiplicity L 144)
 
 /-- Теорема IV.2 (Полюсная бифуркация на `satCandidateList` и его `H₃`-орбите):
-    профиль `(mult(12), mult(144))` асимметричен и циклически переставляется
-    под действием `x ↦ 12x` и `x ↦ 144x` согласно эквивариантности `H₃`. -/
+    профиль `(mult(12), mult(144))` асимметричен и преобразуется вдоль `H₃`-орбиты
+    `(1, 12, 144)` как `(9, 1) → (1, 9) → (1, 1)` (полюс `145` переходит в `12 → 144 → 1`). -/
 theorem satCandidate_pole_bifurcation :
-    poleBifurcationProfile satCandidateList = (0, 1) ∧
-    poleBifurcationProfile (scaleList157 12 satCandidateList) = (9, 0) ∧
-    poleBifurcationProfile (scaleList157 144 satCandidateList) = (1, 9) := by
+    poleBifurcationProfile satCandidateList = (9, 1) ∧
+    poleBifurcationProfile (scaleList157 12 satCandidateList) = (1, 9) ∧
+    poleBifurcationProfile (scaleList157 144 satCandidateList) = (1, 1) := by
   decide
 
 #eval! IO.println s!"TEST_STAGE4_POLES_H3: [{poleBifurcationProfile satCandidateList}, {poleBifurcationProfile (scaleList157 12 satCandidateList)}, {poleBifurcationProfile (scaleList157 144 satCandidateList)}]"
