@@ -1,4 +1,4 @@
-name: SAT Matrix48 binary2bit q12
+name: SAT Matrix48 Bijection q12
 on:
   workflow_dispatch:
   push:
@@ -12,15 +12,13 @@ jobs:
       - name: Install CaDiCaL
         run: sudo apt-get update && sudo apt-get install -y cadical
 
-      - name: Matrix 48x48 binary2bit Sweep (K = 14, 16, 20, 24, 32, 48)
+      - name: Full Matrix 48x48 Structural Sweep (K = 24, 36, 48)
         run: |
           python3 - << 'EOF'
           import subprocess, time
 
-          def run_matrix_sat(K, seed_rows, sec=45, sat_mode=True):
+          def run_full_mat(K, sec=90):
               cls = []
-              # Для каждой ячейки (a, j) in K x 48 заводим 2 бита:
-              # v1(a, j) = (m == 1), v2(a, j) = (m == 2); запрещаем оба true
               top = K * 48 * 2
               v1 = lambda a, j: (a * 48 + j) * 2 + 1
               v2 = lambda a, j: (a * 48 + j) * 2 + 2
@@ -33,6 +31,15 @@ jobs:
               def ex1(lits):
                   n = len(lits)
                   cls.append(list(lits))
+                  s = [nv() for _ in range(n - 1)]
+                  cls.append([-lits[0], s[0]])
+                  for i in range(1, n - 1):
+                      cls.extend([[-s[i-1], s[i]], [-lits[i], s[i]], [-s[i-1], -lits[i]]])
+                  cls.append([-s[n-2], -lits[n-1]])
+
+              def amo(lits):
+                  n = len(lits)
+                  if n <= 1: return
                   s = [nv() for _ in range(n - 1)]
                   cls.append([-lits[0], s[0]])
                   for i in range(1, n - 1):
@@ -59,34 +66,38 @@ jobs:
               for a in range(K):
                   for j in range(48):
                       cls.append([-v1(a, j), -v2(a, j)])
-                  # Диагональное условие: ровно одна двойка (m == 2) и десять единиц (m == 1)
                   ex1([v2(a, j) for j in range(48)])
                   card([v1(a, j) for j in range(48)], 10, True)
-                  # 4 блока пучка inf (по 12 столбцов): сумма m_{a,j} == 3
-                  # (представляем как 3 унарных бита на ячейку: v1, v2, v2)
                   for b in range(4):
                       blits = []
                       for j in range(12*b, 12*(b+1)):
                           blits.extend([v1(a, j), v2(a, j), v2(a, j)])
                       card(blits, 3, True)
 
-              # Ограничение на столбцы (для K > 12): сумма m_{a,j} по строкам <= 36
-              if K > 18:
-                  for j in range(48):
-                      clits = []
-                      for a in range(K):
-                          clits.extend([v1(a, j), v2(a, j), v2(a, j)])
-                      card(clits, 36, False)
+              # Двойственное условие на столбцы: в каждом столбце j не более одной двойки
+              # (и ровно одна двойка при K == 48) и не более 10 единиц (ровно 10 при K == 48)
+              for j in range(48):
+                  if K == 48:
+                      ex1([v2(a, j) for a in range(K)])
+                      card([v1(a, j) for a in range(K)], 10, True)
+                  else:
+                      amo([v2(a, j) for a in range(K)])
+                      card([v1(a, j) for a in range(K)], 10, False)
+                  # Сумма в каждом 12-строчном блоке столбца <= 3 (== 3 при K == 48)
+                  for u in range(4):
+                      rows_u = [a for a in range(K) if a % 4 == u]
+                      if rows_u:
+                          ulits = []
+                          for a in rows_u:
+                              ulits.extend([v1(a, j), v2(a, j), v2(a, j)])
+                          card(ulits, 3, exact=(K == 48))
 
-              # Скалярное произведение строк a < b:
-              # m_{a,j} * m_{b,j} = 1*(v1_a & v1_b) + 2*(v1_a & v2_b) + 2*(v2_a & v1_b) + 4*(v2_a & v2_b)
+              # Попарное пересечение строк a < b
               for a in range(K):
                   for b in range(a + 1, K):
                       target = 2 if (a % 4 == b % 4) else 3
                       prods = []
                       for j in range(48):
-                          # Если target <= 3, одновременные двойки (2*2=4) запрещены
-                          cls.append([-v2(a, j), -v2(b, j)])
                           p11 = nv()
                           cls.extend([[-v1(a, j), -v1(b, j), p11], [-p11, v1(a, j)], [-p11, v1(b, j)]])
                           p12 = nv()
@@ -96,53 +107,23 @@ jobs:
                           prods.extend([p11, p12, p12, p21, p21])
                       card(prods, target, True)
 
-              # Фиксация seed-строк и разрушение перестановочной симметрии внутри пучков оси (a % 4)
-              for a, row in enumerate(seed_rows):
-                  for j, val in enumerate(row):
-                      cls.append([v1(a, j) if val == 1 else -v1(a, j)])
-                      cls.append([v2(a, j) if val == 2 else -v2(a, j)])
+              # Symmetry breaking: для первых min(K, 12) строк фиксируем позицию двойки
+              for a in range(min(K, 12)):
+                  cls.append([v2(a, a)])
 
-              # Позиция единственной двойки на первой строке каждого пучка оси упорядочена
-              for g in range(min(K, 4)):
-                  if g >= len(seed_rows):
-                      # Запрещаем двойку во второй половине столбцов для стартовой строки
-                      for j in range(24, 48):
-                          cls.append([-v2(g, j)])
-
-              fn = f"mat48_k{K}_s{len(seed_rows)}.cnf"
+              fn = f"fullmat_k{K}.cnf"
               with open(fn, "w") as f:
                   f.write(f"p cnf {top} {len(cls)}\n")
                   for c in cls: f.write(" ".join(map(str, c)) + " 0\n")
 
-              cmd = ["cadical", "-q", "-t", str(sec), fn]
-              if sat_mode: cmd.insert(1, "--sat")
               t0 = time.time()
-              res = subprocess.run(cmd, capture_output=True, text=True)
+              res = subprocess.run(["cadical", "-q", "-t", str(sec), fn], capture_output=True, text=True)
               dt = time.time() - t0
               out = res.stdout.splitlines()
               st = next((l for l in out if l.startswith("s ")), "s TIMEOUT")
-              print(f"MAT48 K={K} (seed={len(seed_rows)}): {st} [{dt:.2f}s, vars={top}, cls={len(cls)}]")
-              if "SATISFIABLE" in st and "UNSAT" not in st:
-                  vals = set()
-                  for l in out:
-                      if l.startswith("v "):
-                          vals.update(int(t) for t in l.split()[1:] if int(t) > 0)
-                  mat = []
-                  for a in range(K):
-                      r = [2 if v2(a, j) in vals else (1 if v1(a, j) in vals else 0) for j in range(48)]
-                      mat.append(r)
-                  return mat
-              return None
+              print(f"FULLMAT K={K}: {st} [{dt:.2f}s, vars={top}, cls={len(cls)}]")
 
-          # 1. Глобальный поиск для K = 16 и K = 20
-          m16 = run_matrix_sat(16, [], 35, True)
-          if m16:
-              # Инкрементальное наращивание от K=16 вверх
-              cur = m16
-              for tk in (20, 24, 28, 32, 36, 40, 44, 48):
-                  nxt = run_matrix_sat(tk, cur, 25, True)
-                  if not nxt:
-                      break
-                  cur = nxt
+          for K, tm in ((24, 60), (36, 90), (48, 150)):
+              run_full_mat(K, tm)
           EOF
 
