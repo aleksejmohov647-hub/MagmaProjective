@@ -9,10 +9,8 @@ jobs:
   solve:
     runs-on: ubuntu-latest
     steps:
-      - name: Build CaDiCaL
-        run: |
-          git clone --depth 1 https://github.com
-          cd cadical && ./configure && make -j$(nproc)
+      - name: Install CaDiCaL
+        run: sudo apt-get update && sudo apt-get install -y cadical
 
       - name: Generate CNF and Solve
         run: |
@@ -85,4 +83,4 @@ jobs:
           print(f"CNF ready: {top_var} vars, {len(clauses)} clauses")
           EOF
 
-          ./cadical/build/cadical narrow_q12.cnf || true
+          cadical narrow_q12.cnf || true
