@@ -15,6 +15,8 @@ jobs:
       - name: Generate CNF and Solve
         run: |
           python3 - << 'EOF'
+          import subprocess
+
           P = 157
           def rep_h3(x):
               return min(x, (12 * x) % P, (144 * x) % P)
@@ -33,19 +35,20 @@ jobs:
 
           def add_exact_k(lits, k):
               n = len(lits)
-              s = [[new_var() for _ in range(k + 1)] for _ in range(n + 1)]
+              s = [[new_var() for _ in range(k + 2)] for _ in range(n + 1)]
               clauses.append([s[0][0]])
-              for j in range(1, k + 1):
+              for j in range(1, k + 2):
                   clauses.append([-s[0][j]])
               for i in range(1, n + 1):
                   v = lits[i - 1]
                   clauses.append([s[i][0]])
-                  for j in range(1, k + 1):
+                  for j in range(1, k + 2):
                       clauses.append([-s[i-1][j], s[i][j]])
                       clauses.append([-v, -s[i-1][j-1], s[i][j]])
                       clauses.append([-s[i][j], s[i-1][j], v])
                       clauses.append([-s[i][j], s[i-1][j], s[i-1][j-1]])
               clauses.append([s[n][k]])
+              clauses.append([-s[n][k + 1]])
 
           # (C2) Ось L_inf (орбиты 0..3): ровно 1 точка
           add_exact_k([v for j in range(4) for v in orbits[j]], 1)
@@ -80,7 +83,19 @@ jobs:
               f.write(f"p cnf {top_var} {len(clauses)}\n")
               for c in clauses:
                   f.write(" ".join(map(str, c)) + " 0\n")
-          print(f"CNF ready: {top_var} vars, {len(clauses)} clauses")
-          EOF
 
-          cadical narrow_q12.cnf || true
+          res = subprocess.run(["cadical", "-q", "narrow_q12.cnf"], capture_output=True, text=True)
+          lines = res.stdout.splitlines()
+          status = next((ln for ln in lines if ln.startswith("s ")), "s UNKNOWN")
+          print("STATUS:", status)
+
+          if "SATISFIABLE" in status and "UNSAT" not in status:
+              vals = []
+              for ln in lines:
+                  if ln.startswith("v "):
+                      vals.extend(int(t) for t in ln.split()[1:] if t != "0")
+              L = sorted([v for v in vals if 1 <= v <= 156])
+              L_shift = set((12 * x) % P for x in L)
+              print("CANDIDATE L (size={}): {}".format(len(L), L))
+              print("INTER |L & 12L| =", len(set(L) & L_shift))
+          EOF
