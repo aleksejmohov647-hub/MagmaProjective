@@ -691,5 +691,159 @@ theorem runHints_unsat {assign : Nat → Bool} {db : ClauseDB}
 -- КОНЕЦ БЛОКА LRAT-ЗВУКОСТИ (ШАГ А)
 -- ============================================================================
 
-end MagmaProjective.Lrat
+-- ============================================================================
+-- БЛОК LRAT-ЗВУКОСТИ (ШАГ Б): Инвариант базы и главная теорема verifyProof_sound
+-- ============================================================================
+
+theorem evalDB_padNone {assign : Nat → Bool} :
+    ∀ (n : Nat) (arr : ClauseDB),
+      evalDB assign arr = true →
+      evalDB assign (padNone n arr) = true
+  | 0, arr, hdb => hdb
+  | n + 1, arr, hdb => by
+    unfold padNone
+    refine evalDB_padNone n (arr.push none) ?_
+    unfold evalDB at hdb ⊢
+    rw [Array.all_eq_true] at hdb ⊢
+    intro j hj
+    rw [Array.size_push] at hj
+    by_cases hlt : j < arr.size
+    · simp only [Array.getElem_push, hlt, ↓reduceDIte]
+      exact hdb j hlt
+    · have heq : j = arr.size := by omega
+      subst heq
+      simp [Array.getElem_push]
+
+theorem evalDB_setSlot {assign : Nat → Bool} {db : ClauseDB} {id : Nat} {val : Option Clause}
+    (hdb : evalDB assign db = true)
+    (hval : match val with | none => True | some c => evalClause assign c = true) :
+    evalDB assign (setSlot db id val) = true := by
+  unfold setSlot
+  split
+  · unfold evalDB at hdb ⊢
+    rw [Array.all_eq_true] at hdb ⊢
+    intro j hj
+    rw [Array.size_set] at hj
+    by_cases hij : id = j
+    · subst hij
+      simp only [Array.getElem_set, ↓reduceIte]
+      cases val with
+      | none => rfl
+      | some c => exact hval
+    · simp only [Array.getElem_set, hij, ↓reduceIte]
+      exact hdb j hj
+  · have hpad : evalDB assign (padNone (id + 1 - db.size) db) = true :=
+      evalDB_padNone (id + 1 - db.size) db hdb
+    unfold evalDB at hpad ⊢
+    rw [Array.all_eq_true] at hpad ⊢
+    intro j hj
+    rw [Array.size_set] at hj
+    by_cases hij : id = j
+    · subst hij
+      simp only [Array.getElem_set, ↓reduceIte]
+      cases val with
+      | none => rfl
+      | some c => exact hval
+    · simp only [Array.getElem_set, hij, ↓reduceIte]
+      exact hpad j hj
+
+theorem evalDB_foldl_del {assign : Nat → Bool} :
+    ∀ (ids : List Nat) (db : ClauseDB),
+      evalDB assign db = true →
+      evalDB assign (ids.foldl (fun acc i => setSlot acc i none) db) = true
+  | [], db, hdb => hdb
+  | i :: rest, db, hdb =>
+    evalDB_foldl_del rest (setSlot db i none) (evalDB_setSlot hdb trivial)
+
+theorem stepLrat_preserves_eval {assign : Nat → Bool} {db db' : ClauseDB} {s : LratStep}
+    (hdb : evalDB assign db = true)
+    (hstep : stepLrat db s = some db') :
+    evalDB assign db' = true := by
+  cases s with
+  | del ids =>
+    simp only [stepLrat, Option.some.injEq] at hstep
+    subst db'
+    exact evalDB_foldl_del ids db hdb
+  | add id clause hints =>
+    unfold stepLrat at hstep
+    split at hstep
+    · cases hstep
+    · split at hstep
+      · cases hstep
+      · split at hstep
+        · rename_i _ h_hints
+          simp only [Option.some.injEq] at hstep
+          subst db'
+          have hc_true : evalClause assign clause = true := by
+            cases hc_val : evalClause assign clause
+            · exfalso
+              have hf : AllFalse assign clause := by
+                intro l hl
+                unfold evalClause at hc_val
+                rw [List.any_eq_false] at hc_val
+                have h_not_true := hc_val l hl
+                cases hl_val : evalLit assign l
+                · rfl
+                · exact False.elim (h_not_true hl_val)
+              exact runHints_unsat hdb hints clause hf h_hints
+            · rfl
+          exact evalDB_setSlot hdb hc_true
+        · cases hstep
+
+/-- Главная теорема звукости LRAT/RUP-верификатора на чистом `Init` (Задача III.3):
+    если `verifyProof initDB proof = true`, то исходная КНФ `initDB` невыполнима
+    ни при каком означивании `assign : Nat → Bool`. -/
+theorem verifyProof_sound (initDB : ClauseDB) (proof : List LratStep)
+    (hver : verifyProof initDB proof = true)
+    (assign : Nat → Bool) (hdb : evalDB assign initDB = true) : False := by
+  induction proof generalizing initDB with
+  | nil => simp [verifyProof] at hver
+  | cons s rest ih =>
+    cases rest with
+    | nil =>
+      cases s with
+      | del ids =>
+        simp only [verifyProof] at hver
+        split at hver
+        · rename_i db' hstep
+          exact ih db' hver (stepLrat_preserves_eval hdb hstep)
+        · cases hver
+      | add id clause hints =>
+        cases clause with
+        | nil =>
+          simp only [verifyProof] at hver
+          split at hver
+          · rename_i db' hstep
+            unfold stepLrat at hstep
+            split at hstep
+            · cases hstep
+            · split at hstep
+              · cases hstep
+              · split at hstep
+                · rename_i _ h_hints
+                  exact runHints_unsat hdb hints [] (fun _ hx => by cases hx) h_hints
+                · cases hstep
+          · cases hver
+        | cons l ls =>
+          simp only [verifyProof] at hver
+          split at hver
+          · rename_i db' hstep
+            exact ih db' hver (stepLrat_preserves_eval hdb hstep)
+          · cases hver
+    | cons s2 rest2 =>
+      simp only [verifyProof] at hver
+      split at hver
+      · rename_i db' hstep
+        exact ih db' hver (stepLrat_preserves_eval hdb hstep)
+      · cases hver
+
+/-- Контрольная проверка композиции `verifyProof_sound` на тестовой базе. -/
+theorem test_rup_valid_unsat :
+    ∀ (assign : Nat → Bool), evalDB assign testValidDB = true → False :=
+  verifyProof_sound testValidDB _ test_rup_valid_accepted
+
+-- ============================================================================
+-- КОНЕЦ БЛОКА LRAT-ЗВУКОСТИ (ШАГ Б)
+-- ============================================================================
+
  
