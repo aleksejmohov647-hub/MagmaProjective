@@ -383,7 +383,7 @@ def stepLrat (db : ClauseDB) : LratStep → Option ClauseDB
       none
     else if clause.any (fun l => l == 0) then
       none
-    else if runHints db (clause.map negLit) hints then
+    else if runHints db clause hints then
       some (setSlot db id (some clause))
     else
       none
@@ -399,6 +399,14 @@ def verifyProof (initDB : ClauseDB) : List LratStep → Bool
     | some db' => verifyProof db' rest
     | none => false
 
+def isWellFormedDB (db : ClauseDB) (maxVar : Nat) : Bool :=
+  db.all fun slot =>
+    match slot with
+    | none => true
+    | some c => c.all fun l =>
+      let v := l.natAbs
+      (l != 0) && (1 ≤ v) && (v ≤ maxVar)
+
 def AllFalse (assign : Nat → Bool) (xs : List Int) : Prop :=
   ∀ l ∈ xs, evalLit assign l = false
 
@@ -406,6 +414,26 @@ theorem evalLit_neg_eq_true {assign : Nat → Bool} {l : Int}
     (hl : l ≠ 0)
     (h : evalLit assign l = false) :
     evalLit assign (negLit l) = true := by
+  unfold evalLit negLit at *
+  by_cases hpos : l > 0
+  · rw [ite_eq_left hpos] at h
+    have h1 : ¬ (-l > 0) := by omega
+    have h2 : -l < 0 := by omega
+    have h3 : (-(-l)).toNat = l.toNat := by
+      have : -(-l) = l := Int.neg_neg l
+      rw [this]
+    rw [ite_eq_right h1, ite_eq_left h2, h3, h]
+    rfl
+  · have hneg : l < 0 := by omega
+    rw [ite_eq_right hpos, ite_eq_left hneg] at h
+    have h1 : -l > 0 := by omega
+    rw [ite_eq_left h1]
+    cases hval : assign (-l).toNat <;> simp_all
+
+theorem evalLit_neg_eq_false {assign : Nat → Bool} {l : Int}
+    (hl : l ≠ 0)
+    (h : evalLit assign l = true) :
+    evalLit assign (negLit l) = false := by
   unfold evalLit negLit at *
   by_cases hpos : l > 0
   · rw [ite_eq_left hpos] at h
@@ -499,5 +527,22 @@ theorem checkClauseStatus_conflict {assign : Nat → Bool} {falsified : List Int
           simp only [List.any_cons, hl, h_ls, Bool.false_or]
         · dsimp at h
           exact False.elim (checkClauseStatus_some_ne_conflict ls l h)
+
+def testValidDB : ClauseDB :=
+  #[some ([1, 2] : Clause), some ([-1, 2] : Clause), some ([-2] : Clause)]
+
+theorem test_rup_valid_accepted :
+    verifyProof testValidDB [
+      .add 3 ([2] : Clause),
+      .add 4 ([] : Clause) [2, 3]
+    ] = true := by
+  decide
+
+def testMirrorDB : ClauseDB :=
+  #[some ([1, 2] : Clause), some ([-1, 2] : Clause)]
+
+theorem test_rup_mirror_rejected :
+    stepLrat testMirrorDB (.add 2 ([-2] : Clause)) = none := by
+  decide
 
 end MagmaProjective.Lrat
