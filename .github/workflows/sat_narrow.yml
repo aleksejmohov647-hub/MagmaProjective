@@ -1,129 +1,248 @@
-name: SAT Matrix48 Bijection q12
+name: SAT FullMat F157 Filter & LRAT
+
 on:
   workflow_dispatch:
   push:
     paths:
-      - '.github/workflows/sat_narrow.yml'
+      - '.github/workflows/sat_fullmat_f157.yml'
 
 jobs:
   solve:
     runs-on: ubuntu-latest
     steps:
-      - name: Install CaDiCaL
-        run: sudo apt-get update && sudo apt-get install -y cadical
+      - name: Checkout repository
+        uses: actions/checkout@v4
 
-      - name: Full Matrix 48x48 Structural Sweep (K = 24, 36, 48)
+      - name: Install CaDiCaL 2.1.3
         run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq build-essential git
+          git clone --depth 1 --branch rel-2.1.3 https://github.com /tmp/cadical
+          cd /tmp/cadical && ./configure && make -j$(nproc)
+          sudo cp /tmp/cadical/build/cadical /usr/local/bin/cadical
+          cadical --version
+
+      - name: Run Reduced FULLMAT (K=24, 36, 48) with F157 Magma Filter
+        run: |
+          mkdir -p artifacts
           python3 - << 'EOF'
           import subprocess, time
 
-          def run_full_mat(K, sec=90):
+          P = 157
+          H3 = [1, 12, 144]
+
+          def rep_h3(x):
+              return min((g * x) % P for g in H3)
+
+          coset_reps = [x for x in range(1, P) if rep_h3(x) == x]
+          assert len(coset_reps) == 52
+
+          def orbit_elem(j, s):
+              return (H3[s] * coset_reps[j]) % P
+
+          def diff_op_12(x, y):
+              return (12 * (x - y)) % P
+
+          def run_fullmat_f157(K, timeout_sec):
+              top = 0
               cls = []
-              top = K * 48 * 2
-              v1 = lambda a, j: (a * 48 + j) * 2 + 1
-              v2 = lambda a, j: (a * 48 + j) * 2 + 2
 
               def nv():
                   nonlocal top
                   top += 1
                   return top
 
-              def ex1(lits):
-                  n = len(lits)
-                  cls.append(list(lits))
-                  s = [nv() for _ in range(n - 1)]
-                  cls.append([-lits[0], s[0]])
-                  for i in range(1, n - 1):
-                      cls.extend([[-s[i-1], s[i]], [-lits[i], s[i]], [-s[i-1], -lits[i]]])
-                  cls.append([-s[n-2], -lits[n-1]])
-
               def amo(lits):
                   n = len(lits)
-                  if n <= 1: return
+                  if n <= 1:
+                      return
+                  if n <= 4:
+                      for i in range(n):
+                          for j in range(i + 1, n):
+                              cls.append([-lits[i], -lits[j]])
+                      return
                   s = [nv() for _ in range(n - 1)]
                   cls.append([-lits[0], s[0]])
+                  cls.append([-lits[-1], -s[-1]])
                   for i in range(1, n - 1):
-                      cls.extend([[-s[i-1], s[i]], [-lits[i], s[i]], [-s[i-1], -lits[i]]])
-                  cls.append([-s[n-2], -lits[n-1]])
+                      cls.append([-lits[i], s[i]])
+                      cls.append([-s[i - 1], s[i]])
+                      cls.append([-lits[i], -s[i - 1]])
 
               def card(lits, k, exact=True):
                   n = len(lits)
-                  if k >= n: return
-                  s = [[nv() for _ in range(k + 2)] for _ in range(n + 1)]
-                  cls.append([s[0][0]])
-                  for j in range(1, k + 2): cls.append([-s[0][j]])
-                  for i in range(1, n + 1):
-                      v = lits[i - 1]
-                      cls.append([s[i][0]])
-                      for j in range(1, k + 2):
-                          cls.append([-s[i-1][j], s[i][j]])
-                          cls.append([-v, -s[i-1][j-1], s[i][j]])
-                          if exact:
-                              cls.extend([[-s[i][j], s[i-1][j], v], [-s[i][j], s[i-1][j], s[i-1][j-1]]])
-                  if exact: cls.append([s[n][k]])
-                  cls.append([-s[n][k + 1]])
+                  if k < 0 or (exact and k > n):
+                      cls.append([])
+                      return
+                  if k == 0:
+                      for x in lits:
+                          cls.append([-x])
+                      return
+                  if exact and k == n:
+                      for x in lits:
+                          cls.append([x])
+                      return
+                  if not exact and k >= n:
+                      return
 
+                  s = [[nv() for _ in range(k)] for _ in range(n)]
+                  cls.append([-lits[0], s[0][0]])
+                  if exact:
+                      cls.append([lits[0], -s[0][0]])
+                  for j in range(1, k):
+                      cls.append([-s[0][j]])
+
+                  for i in range(1, n):
+                      cls.append([-lits[i], s[i][0]])
+                      cls.append([-s[i - 1][0], s[i][0]])
+                      if exact:
+                          cls.append([lits[i], s[i - 1][0], -s[i][0]])
+                      for j in range(1, k):
+                          cls.append([-lits[i], -s[i - 1][j - 1], s[i][j]])
+                          cls.append([-s[i - 1][j], s[i][j]])
+                          if exact:
+                              cls.append([lits[i], s[i - 1][j], -s[i][j]])
+                              cls.append([s[i - 1][j - 1], s[i - 1][j], -s[i][j]])
+                      cls.append([-lits[i], -s[i - 1][k - 1]])
+
+                  if exact:
+                      cls.append([s[n - 1][k - 1]])
+
+              m_var = {}
+              phi_var = {}
               for a in range(K):
                   for j in range(48):
-                      cls.append([-v1(a, j), -v2(a, j)])
-                  ex1([v2(a, j) for j in range(48)])
-                  card([v1(a, j) for j in range(48)], 10, True)
+                      if a == j:
+                          continue
+                      v = nv()
+                      m_var[(a, j)] = v
+                      p0, p1, p2 = nv(), nv(), nv()
+                      phi_var[(a, j)] = (p0, p1, p2)
+                      cls.append([-v, p0, p1, p2])
+                      cls.append([-p0, v])
+                      cls.append([-p1, v])
+                      cls.append([-p2, v])
+                      cls.append([-p0, -p1])
+                      cls.append([-p0, -p2])
+                      cls.append([-p1, -p2])
+
+              for a in range(K):
+                  row_lits = [m_var[(a, j)] for j in range(48) if j != a]
+                  card(row_lits, 10, exact=True)
+
+                  diag_block = a // 12
                   for b in range(4):
-                      blits = []
-                      for j in range(12*b, 12*(b+1)):
-                          blits.extend([v1(a, j), v2(a, j), v2(a, j)])
-                      card(blits, 3, True)
+                      blits = [m_var[(a, j)] for j in range(12 * b, 12 * (b + 1)) if j != a]
+                      target_b = 1 if b == diag_block else 3
+                      card(blits, target_b, exact=True)
 
-              # Двойственное условие на столбцы: в каждом столбце j не более одной двойки
-              # (и ровно одна двойка при K == 48) и не более 10 единиц (ровно 10 при K == 48)
               for j in range(48):
-                  if K == 48:
-                      ex1([v2(a, j) for a in range(K)])
-                      card([v1(a, j) for a in range(K)], 10, True)
-                  else:
-                      amo([v2(a, j) for a in range(K)])
-                      card([v1(a, j) for a in range(K)], 10, False)
-                  # Сумма в каждом 12-строчном блоке столбца <= 3 (== 3 при K == 48)
-                  for u in range(4):
-                      rows_u = [a for a in range(K) if a % 4 == u]
-                      if rows_u:
-                          ulits = []
-                          for a in rows_u:
-                              ulits.extend([v1(a, j), v2(a, j), v2(a, j)])
-                          card(ulits, 3, exact=(K == 48))
+                  col_lits = [m_var[(a, j)] for a in range(K) if a != j]
+                  card(col_lits, 10, exact=(K == 48))
 
-              # Попарное пересечение строк a < b
+                  diag_block = j // 12
+                  for u in range(4):
+                      rows_u = [a for a in range(K) if (a // 12) == u and a != j]
+                      target_u = 1 if u == diag_block else 3
+                      card([m_var[(a, j)] for a in rows_u], target_u, exact=(K == 48))
+
               for a in range(K):
                   for b in range(a + 1, K):
                       target = 2 if (a % 4 == b % 4) else 3
                       prods = []
+                      if b < K:
+                          v_ab = m_var[(a, b)]
+                          v_ba = m_var[(b, a)]
+                          prods.extend([v_ab, v_ab, v_ba, v_ba])
+                      else:
+                          v_ab = m_var[(a, b)]
+                          prods.extend([v_ab, v_ab])
+
                       for j in range(48):
-                          p11 = nv()
-                          cls.extend([[-v1(a, j), -v1(b, j), p11], [-p11, v1(a, j)], [-p11, v1(b, j)]])
-                          p12 = nv()
-                          cls.extend([[-v1(a, j), -v2(b, j), p12], [-p12, v1(a, j)], [-p12, v2(b, j)]])
-                          p21 = nv()
-                          cls.extend([[-v2(a, j), -v1(b, j), p21], [-p21, v2(a, j)], [-p21, v1(b, j)]])
-                          prods.extend([p11, p12, p12, p21, p21])
-                      card(prods, target, True)
+                          if j == a or j == b:
+                              continue
+                          va = m_var[(a, j)]
+                          vb = m_var[(b, j)]
+                          p = nv()
+                          cls.extend([[-va, -vb, p], [-p, va], [-p, vb]])
+                          prods.append(p)
+                      card(prods, target, exact=True)
 
-              # Symmetry breaking: для первых min(K, 12) строк фиксируем позицию двойки
-              for a in range(min(K, 12)):
-                  cls.append([v2(a, a)])
+              for a in range(K):
+                  diff_buckets = {d: [] for d in range(1, P)}
+                  diag_pts = [orbit_elem(a, 0), orbit_elem(a, 1)]
+                  d_diag_01 = diff_op_12(diag_pts[0], diag_pts[1])
+                  d_diag_10 = diff_op_12(diag_pts[1], diag_pts[0])
+                  occupied_diag = {d_diag_01, d_diag_10}
 
-              fn = f"fullmat_k{K}.cnf"
-              with open(fn, "w") as f:
+                  for j in range(48):
+                      if j == a:
+                          continue
+                      for s in range(3):
+                          pt = orbit_elem(j, s)
+                          p_lit = phi_var[(a, j)][s]
+                          for dp in diag_pts:
+                              d1 = diff_op_12(pt, dp)
+                              d2 = diff_op_12(dp, pt)
+                              if d1 in occupied_diag or d2 in occupied_diag:
+                                  cls.append([-p_lit])
+                              else:
+                                  diff_buckets[d1].append(p_lit)
+                                  diff_buckets[d2].append(p_lit)
+
+                  off_j = [j for j in range(48) if j != a]
+                  for idx1 in range(len(off_j)):
+                      j1 = off_j[idx1]
+                      for idx2 in range(idx1 + 1, len(off_j)):
+                          j2 = off_j[idx2]
+                          for s1 in range(3):
+                              pt1 = orbit_elem(j1, s1)
+                              lit1 = phi_var[(a, j1)][s1]
+                              for s2 in range(3):
+                                  pt2 = orbit_elem(j2, s2)
+                                  lit2 = phi_var[(a, j2)][s2]
+                                  d12 = diff_op_12(pt1, pt2)
+                                  d21 = diff_op_12(pt2, pt1)
+                                  if d12 in occupied_diag or d21 in occupied_diag:
+                                      cls.append([-lit1, -lit2])
+                                  else:
+                                      pair_lit = nv()
+                                      cls.extend([
+                                          [-lit1, -lit2, pair_lit],
+                                          [-pair_lit, lit1],
+                                          [-pair_lit, lit2]
+                                      ])
+                                      diff_buckets[d12].append(pair_lit)
+                                      diff_buckets[d21].append(pair_lit)
+
+                  for d in range(1, P):
+                      if len(diff_buckets[d]) > 1:
+                          amo(diff_buckets[d])
+
+              cnf_path = f"artifacts/fullmat_f157_k{K}.cnf"
+              lrat_path = f"artifacts/fullmat_f157_k{K}.lrat"
+              with open(cnf_path, "w") as f:
                   f.write(f"p cnf {top} {len(cls)}\n")
-                  for c in cls: f.write(" ".join(map(str, c)) + " 0\n")
+                  for c in cls:
+                      f.write(" ".join(map(str, c)) + " 0\n")
 
               t0 = time.time()
-              res = subprocess.run(["cadical", "-q", "-t", str(sec), fn], capture_output=True, text=True)
+              res = subprocess.run(
+                  ["cadical", "-q", "--lrat", "-t", str(timeout_sec), cnf_path, lrat_path],
+                  capture_output=True, text=True
+              )
               dt = time.time() - t0
               out = res.stdout.splitlines()
               st = next((l for l in out if l.startswith("s ")), "s TIMEOUT")
-              print(f"FULLMAT K={K}: {st} [{dt:.2f}s, vars={top}, cls={len(cls)}]")
+              print(f"FULLMAT+F157 K={K}: {st} [{dt:.2f}s, vars={top}, cls={len(cls)}]")
 
-          for K, tm in ((24, 60), (36, 90), (48, 150)):
-              run_full_mat(K, tm)
+          for K, tm in ((24, 60), (36, 90), (48, 180)):
+              run_fullmat_f157(K, tm)
           EOF
 
+      - name: Upload CNF and LRAT artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fullmat-f157-results
+          path: artifacts/
