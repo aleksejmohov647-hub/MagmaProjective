@@ -54,145 +54,6 @@ theorem universal_cyclotomic_identity (q : Nat) :
   omega
 
 /-! ==========================================================================
-    II. СУПЕРПОЗИЦИЯ МАГМ И РАЗНОСТНАЯ КВАЗИГРУППА В КОЛЬЦЕ ЗИНГЕРА `ℤ / N(q)ℤ`
-    ========================================================================== -/
-
-/-- Канонический представитель в кольце Зингера `{0, ..., N(q) - 1}`. -/
-def modN (q : Nat) (x : Int) : Nat :=
-  (x % (shellSize q : Int)).toNat
-
-/-- Косая магма (суперпозиция `S + A_q`) в кольце проективного порядка `q`:
-    `a ⋆_q b = (a * b + q * (a - b)) mod (q² + q + 1)`. -/
-def skewOpShell (q a b : Nat) : Nat :=
-  modN q (skewOp (q : Int) (a : Int) (b : Int))
-
-/-- Чистая разностная магма (оператор разности Зингера, скрученный автоморфизмом Фробениуса `q`):
-    `a ⊖_q b = q * (a - b) mod (q² + q + 1)`. -/
-def diffOpShell (q a b : Nat) : Nat :=
-  modN q (skewPart (q : Int) (a : Int) (b : Int))
-
-private theorem modN_def (q : Nat) (x : Int) :
-    modN q x = (x % (shellSize q : Int)).toNat := rfl
-
-private theorem shellSize_int_ne_zero (q : Nat) : (shellSize q : Int) ≠ 0 := by
-  have h := shellSize_pos q
-  omega
-
-theorem modN_eq_iff (q : Nat) (x y : Int) :
-    modN q x = modN q y ↔ x % (shellSize q : Int) = y % (shellSize q : Int) := by
-  rw [modN_def, modN_def]
-  have hne := shellSize_int_ne_zero q
-  have hx0 : 0 ≤ x % (shellSize q : Int) := Int.emod_nonneg x hne
-  have hy0 : 0 ≤ y % (shellSize q : Int) := Int.emod_nonneg y hne
-  constructor
-  · intro h
-    have h1 : ((x % (shellSize q : Int)).toNat : Int) = ((y % (shellSize q : Int)).toNat : Int) :=
-      congrArg Int.ofNat h
-    rw [Int.toNat_of_nonneg hx0, Int.toNat_of_nonneg hy0] at h1
-    exact h1
-  · intro h
-    rw [h]
-
-theorem modN_of_lt (q k : Nat) (hk : k < shellSize q) :
-    modN q (k : Int) = k := by
-  rw [modN_def]
-  have hmod : (k : Int) % (shellSize q : Int) = (k : Int) :=
-    Int.emod_eq_of_lt (by omega) (Int.ofNat_lt.mpr hk)
-  rw [hmod]
-  rfl
-
-theorem modN_of_nat (q k : Nat) :
-    modN q (k : Int) = k % shellSize q := by
-  have hdiv : k = shellSize q * (k / shellSize q) + k % shellSize q :=
-    (Nat.div_add_mod k (shellSize q)).symm
-  have hlt : k % shellSize q < shellSize q :=
-    Nat.mod_lt k (shellSize_pos q)
-  have hcast : (k : Int) = (shellSize q : Int) * ((k / shellSize q : Nat) : Int) +
-      ((k % shellSize q : Nat) : Int) := by
-    calc (k : Int)
-        = ((shellSize q * (k / shellSize q) + k % shellSize q : Nat) : Int) := congrArg Nat.cast hdiv
-      _ = (shellSize q : Int) * ((k / shellSize q : Nat) : Int) +
-            ((k % shellSize q : Nat) : Int) := by push_cast; rfl
-  have hmod_eq : modN q (k : Int) = modN q ((k % shellSize q : Nat) : Int) := by
-    rw [modN_eq_iff, hcast, Int.add_comm, Int.add_mul_emod_self_left]
-  rw [hmod_eq, modN_of_lt q (k % shellSize q) hlt]
-
-theorem modN_mul_left (q : Nat) (c x : Int) :
-    modN q (c * (modN q x : Int)) = modN q (c * x) := by
-  rw [modN_eq_iff, modN_def]
-  have hx0 : 0 ≤ x % (shellSize q : Int) := Int.emod_nonneg x (shellSize_int_ne_zero q)
-  rw [Int.toNat_of_nonneg hx0, Int.mul_emod, Int.emod_emod, ← Int.mul_emod]
-
-/-- Теорема 2.1 (Универсальная обратимость элемента `q` в кольце `ℤ / N(q)ℤ`):
-    Для любого `q : Nat` квадрат `q²` является двусторонним мультипликативным обратным к `q`:
-    `q² * (q * x) ≡ x (mod N(q))`. -/
-theorem universal_inv_q_modN (q : Nat) (x : Int) :
-    modN q (((q : Int) * (q : Int)) * ((q : Int) * x)) = modN q x := by
-  rw [modN_eq_iff]
-  have hcyc := universal_cyclotomic_identity q
-  have hprod : ((q : Int) * (q : Int)) * ((q : Int) * x) =
-      x + (((q : Int) - 1) * x) * (shellSize q : Int) := by
-    have hassoc : ((q : Int) * (q : Int)) * ((q : Int) * x) =
-        ((q : Int) * ((q : Int) * (q : Int))) * x := by
-      rw [← Int.mul_assoc, Int.mul_comm ((q : Int) * (q : Int)) (q : Int)]
-    rw [hassoc, hcyc, Int.add_mul, Int.one_mul, Int.mul_assoc ((q : Int) - 1) (shellSize q : Int) x,
-        Int.mul_comm (shellSize q : Int) x, ← Int.mul_assoc ((q : Int) - 1) x (shellSize q : Int)]
-  rw [hprod, Int.add_mul_emod_self_right]
-
-private theorem eq_of_sub_emodN_zero (q x y : Nat) (hx : x < shellSize q) (hy : y < shellSize q)
-    (hdiff : ((x : Int) - (y : Int)) % (shellSize q : Int) = 0) : x = y := by
-  let N : Int := (shellSize q : Int)
-  have hN : 0 < N := Int.ofNat_lt.mpr (shellSize_pos q)
-  have hlt : -N < (x : Int) - (y : Int) ∧ (x : Int) - (y : Int) < N := by
-    dsimp only [N]; omega
-  have hmod_small : ((x : Int) - (y : Int)) % N = (x : Int) - (y : Int) ∨
-                    ((x : Int) - (y : Int)) % N = (x : Int) - (y : Int) + N := by
-    by_cases hnonneg : 0 ≤ (x : Int) - (y : Int)
-    · left; exact Int.emod_eq_of_lt hnonneg hlt.2
-    · right
-      have hpos : 0 ≤ (x : Int) - (y : Int) + N := by omega
-      have hlt2 : (x : Int) - (y : Int) + N < N := by omega
-      have hshift : ((x : Int) - (y : Int) + N) % N = ((x : Int) - (y : Int)) % N := by
-        have h1 : (x : Int) - (y : Int) + N = ((x : Int) - (y : Int)) + 1 * N := by omega
-        rw [h1, Int.add_mul_emod_self_right]
-      rw [← hshift, Int.emod_eq_of_lt hpos hlt2]
-  dsimp only [N] at hmod_small hlt
-  omega
-
-/-- Теорема 2.2 (Универсальный закон квазигруппы Зингера для любого проективного порядка `q`):
-    Для ЛЮБОГО `q : Nat` чистая разностная магма `diffOpShell q a b = q * (a - b) mod N(q)`
-    является строгой двусторонне сократимой квазигруппой (формирует латинский квадрат на `{0, ..., q² + q}`). -/
-theorem universal_diffShell_latin_square (q : Nat) :
-    (∀ a b₁ b₂ : Nat, b₁ < shellSize q → b₂ < shellSize q →
-      diffOpShell q a b₁ = diffOpShell q a b₂ → b₁ = b₂) ∧
-    (∀ a₁ a₂ b : Nat, a₁ < shellSize q → a₂ < shellSize q →
-      diffOpShell q a₁ b = diffOpShell q a₂ b → a₁ = a₂) := by
-  dsimp only [diffOpShell, skewPart]
-  let q2 : Int := (q : Int) * (q : Int)
-  refine ⟨?_, ?_⟩
-  · intro a b₁ b₂ hb₁ hb₂ h
-    have hmul : modN q (q2 * ((q : Int) * ((a : Int) - (b₁ : Int)))) =
-                modN q (q2 * ((q : Int) * ((a : Int) - (b₂ : Int)))) := by
-      rw [← modN_mul_left q q2, h, modN_mul_left q q2]
-    dsimp only [q2] at hmul
-    rw [universal_inv_q_modN, universal_inv_q_modN, modN_eq_iff] at hmul
-    have hdiff : ((b₂ : Int) - (b₁ : Int)) % (shellSize q : Int) = 0 := by
-      have hsub : (b₂ : Int) - (b₁ : Int) = ((a : Int) - (b₁ : Int)) - ((a : Int) - (b₂ : Int)) := by omega
-      rw [hsub, Int.sub_emod, hmul, ← Int.sub_emod]
-      simp
-    exact (eq_of_sub_emodN_zero q b₂ b₁ hb₂ hb₁ hdiff).symm
-  · intro a₁ a₂ b ha₁ ha₂ h
-    have hmul : modN q (q2 * ((q : Int) * ((a₁ : Int) - (b : Int)))) =
-                modN q (q2 * ((q : Int) * ((a₂ : Int) - (b : Int)))) := by
-      rw [← modN_mul_left q q2, h, modN_mul_left q q2]
-    dsimp only [q2] at hmul
-    rw [universal_inv_q_modN, universal_inv_q_modN, modN_eq_iff] at hmul
-    have hdiff : ((a₁ : Int) - (a₂ : Int)) % (shellSize q : Int) = 0 := by
-      have hsub : (a₁ : Int) - (a₂ : Int) = ((a₁ : Int) - (b : Int)) - ((a₂ : Int) - (b : Int)) := by omega
-      rw [hsub, Int.sub_emod, hmul, ← Int.sub_emod]
-      simp
-    exact eq_of_sub_emodN_zero q a₁ a₂ ha₁ ha₂ hdiff
-/-! ==========================================================================
     III. КОНСТРУКТИВНАЯ ТЕОРЕМА О 3-ОРБИТЕ ФРОБЕНИУСА И ОБСТРУКЦИИ ЗИНГЕРА
     ========================================================================== -/
 
@@ -216,7 +77,7 @@ private theorem powModN_add (q base a b : Nat) :
     rw [Nat.add_succ]
     dsimp only [powModN]
     rw [ih, Nat.mul_mod ((powModN q base a * powModN q base m) % shellSize q) base,
-        Nat.mod_mod, ← Nat.mul_mod, ← Nat.mul_assoc,
+        Nat.mod_mod, ← Nat.mul_mod, Nat.mul_assoc,
         Nat.mul_mod (powModN q base a) (powModN q base m * base),
         Nat.mod_mod (powModN q base m * base), ← Nat.mul_mod]
 
@@ -237,7 +98,7 @@ private theorem q_cube_nat_id {q : Nat} (hq1 : 1 ≤ q) :
       = (q - 1 + 1) * (q * q) := by rw [Nat.sub_add_cancel hq1, Nat.mul_comm]
     _ = (q - 1) * (q * q) + (q * q) := by rw [Nat.add_mul, Nat.one_mul]
     _ = 1 + (q - 1) * (q * q + q + 1) := by
-        rw [Nat.mul_add, Nat.mul_add, Nat.mul_one, Nat.sub_mul, Nat.one_mul]
+        rw [Nat.mul_add, Nat.mul_add, Nat.mul_one, Nat.sub_mul, Nat.one_mul, Nat.mul_comm q (q * q)]
         omega
 
 /-- При `q ≥ 2` выполняются точные редукции `q² ≡ q² (mod N(q))` и `q³ ≡ 1 (mod N(q))`. -/
@@ -271,7 +132,7 @@ theorem q_sq_powModN_small {q : Nat} (hq : 2 ≤ q) :
   have h0 : powModN q (q * q) 0 = 1 := Nat.mod_eq_of_lt h1_lt
   have h1 : powModN q (q * q) 1 = q * q := by
     dsimp only [powModN]
-    rw [h0, Nat.one_mul, Nat.mod_eq_of_lt hq2_lt]
+    rw [Nat.mod_eq_of_lt h1_lt, Nat.one_mul, Nat.mod_eq_of_lt hq2_lt]
   have h2 : powModN q (q * q) 2 = q := by
     have hp1 : powModN q q 1 = q := by
       dsimp only [powModN]
@@ -310,8 +171,10 @@ theorem universal_singer_three_cycle_criterion {q : Nat} (hq : 2 ≤ q) (k : Nat
         dsimp only [powModN]
         rw [ih, Nat.one_mul, Nat.mod_eq_of_lt h1_lt]
     have hred : powModN q (q * q) m = powModN q (q * q) (m % 3) := by
-      conv_lhs => rw [hdiv]
-      rw [powModN_add, h3m, Nat.one_mul, powModN_mod_self]
+      calc powModN q (q * q) m
+          = powModN q (q * q) (3 * (m / 3) + m % 3) := congrArg (powModN q (q * q)) hdiv
+        _ = (powModN q (q * q) (3 * (m / 3)) * powModN q (q * q) (m % 3)) % shellSize q := powModN_add _ _ _ _
+        _ = powModN q (q * q) (m % 3) := by rw [h3m, Nat.one_mul, powModN_mod_self]
     rw [hred]
     have hr : m % 3 = 0 ∨ m % 3 = 1 ∨ m % 3 = 2 := by omega
     rcases hr with hr0 | hr1 | hr2
@@ -364,6 +227,7 @@ theorem singer_frobenius_structure (q : Nat) :
     apply ite_eq_right
     intro heq
     have hlt := i.isLt
+    have hpos := shellSize_pos q
     by_cases hlast : i.val + 1 = shellSize q
     · rw [hlast, Nat.mod_self] at heq
       omega
@@ -376,13 +240,16 @@ theorem singer_frobenius_structure (q : Nat) :
     rw [modN_of_lt q j.val j.isLt] at hinv
     have hmul_left : modN q (((q : Int) * (q : Int)) * (modN q ((q : Int) * (j.val : Int)) : Int)) = j.val := by
       rw [modN_mul_left, hinv]
-    rw [modN_of_nat q (q * j.val)] at hmul_left
+    have hcast_qj : ((q : Int) * (j.val : Int)) = ((q * j.val : Nat) : Int) := by
+      push_cast; rfl
+    rw [hcast_qj, modN_of_nat q (q * j.val)] at hmul_left
     have hcast : (((q : Int) * (q : Int)) * (((q * j.val) % shellSize q : Nat) : Int)) =
         ((q * q * ((q * j.val) % shellSize q) : Nat) : Int) := by
       push_cast; rfl
     rw [hcast, modN_of_nat] at hmul_left
     exact hmul_left
   · intro j
-    rw [Nat.mul_add, Nat.mul_one, Nat.add_mod, Nat.mod_mod, ← Nat.add_mod]
+    rw [Nat.mul_add, Nat.mul_one, Nat.add_mod (q * j) q (shellSize q),
+        Nat.mod_mod q (shellSize q), ← Nat.add_mod (q * j) q (shellSize q)]
 
 end MagmaProjective
