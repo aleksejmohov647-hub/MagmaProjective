@@ -568,6 +568,26 @@ theorem evalDB_get_some {assign : Nat → Bool} {db : ClauseDB} {hid : Nat} {hc 
   · rw [Array.getD, dite_eq_right h_lt] at hslot
     cases hslot
 
+theorem checkClauseStatus_unit_acc_eq {falsified : List Int} :
+    ∀ (c : Clause) (a u : Int),
+      checkClauseStatus falsified c (some a) = .unit u →
+      u = a
+  | [], a, u, h => by
+    simp only [checkClauseStatus, UnitStatus.unit.injEq] at h
+    exact h
+  | l :: ls, a, u, h => by
+    unfold checkClauseStatus at h
+    split at h
+    · cases h
+    · split at h
+      · cases h
+      · split at h
+        · exact checkClauseStatus_unit_acc_eq ls a u h
+        · dsimp at h
+          split at h
+          · exact checkClauseStatus_unit_acc_eq ls a u h
+          · cases h
+
 theorem checkClauseStatus_unit {assign : Nat → Bool} {falsified : List Int}
     (hf : AllFalse assign falsified) :
     ∀ (c : Clause) (acc : Option Int) (u : Int),
@@ -603,6 +623,7 @@ theorem checkClauseStatus_unit {assign : Nat → Bool} {falsified : List Int}
         · cases acc with
           | none =>
             dsimp at h
+            have hu_eq_l : u = l := checkClauseStatus_unit_acc_eq ls l u h
             have h_or' : evalClause assign ls = true ∨ (∃ a, some l = some a ∧ evalLit assign a = true) := by
               rcases h_or with hc | ⟨_, ha, _⟩
               · unfold evalClause at hc
@@ -615,7 +636,7 @@ theorem checkClauseStatus_unit {assign : Nat → Bool} {falsified : List Int}
             intro a ha hne
             simp only [Option.some.injEq] at ha
             subst ha
-            exact False.elim (hne rfl)
+            exact False.elim (hne hu_eq_l.symm)
           | some a =>
             dsimp at h
             split at h
