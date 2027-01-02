@@ -12,10 +12,10 @@ jobs:
       - name: Install CaDiCaL
         run: sudo apt-get update && sudo apt-get install -y cadical
 
-      - name: Multi-Orbit SAT Sweep (k = 2, 3, 4, 6, 8)
+      - name: Multi-Orbit SAT Sweep (K = 12, 13, 16, 20, 24)
         run: |
           python3 - << 'EOF'
-          import subprocess
+          import subprocess, time
 
           P = 157
           def rep_h3(x):
@@ -25,7 +25,7 @@ jobs:
           orbits = [[r, (12 * r) % P, (144 * r) % P] for r in reps]
           mults = [1, 12, 144]
 
-          def solve_k(K):
+          def solve_k(K, timeout_sec=25):
               clauses = []
               top_var = K * 156
 
@@ -37,8 +37,12 @@ jobs:
                   top_var += 1
                   return top_var
 
-              def add_exact_k(lits, k):
+              def add_card(lits, k, exact=True):
                   n = len(lits)
+                  if k >= n:
+                      if exact and k == n:
+                          for v in lits: clauses.append([v])
+                      return
                   s = [[new_var() for _ in range(k + 2)] for _ in range(n + 1)]
                   clauses.append([s[0][0]])
                   for j in range(1, k + 2):
@@ -49,16 +53,18 @@ jobs:
                       for j in range(1, k + 2):
                           clauses.append([-s[i-1][j], s[i][j]])
                           clauses.append([-v, -s[i-1][j-1], s[i][j]])
-                          clauses.append([-s[i][j], s[i-1][j], v])
-                          clauses.append([-s[i][j], s[i-1][j], s[i-1][j-1]])
-                  clauses.append([s[n][k]])
+                          if exact:
+                              clauses.append([-s[i][j], s[i-1][j], v])
+                              clauses.append([-s[i][j], s[i-1][j], s[i-1][j-1]])
+                  if exact:
+                      clauses.append([s[n][k]])
                   clauses.append([-s[n][k + 1]])
 
               for a in range(K):
-                  add_exact_k([var_pt(a, v) for j in range(4) for v in orbits[j]], 1)
+                  add_card([var_pt(a, v) for j in range(4) for v in orbits[j]], 1, True)
                   for b in range(4):
                       lits = [var_pt(a, v) for j in range(4 + 12*b, 4 + 12*(b+1)) for v in orbits[j]]
-                      add_exact_k(lits, 3)
+                      add_card(lits, 3, True)
                   inter_self = []
                   for x in range(1, P):
                       y = (12 * x) % P
@@ -66,9 +72,15 @@ jobs:
                       va, vb = var_pt(a, x), var_pt(a, y)
                       clauses.extend([[-va, -vb, z], [-z, va], [-z, vb]])
                       inter_self.append(z)
-                  add_exact_k(inter_self, 1)
+                  add_card(inter_self, 1, True)
                   for orb in orbits:
                       clauses.append([-var_pt(a, orb[0]), -var_pt(a, orb[1]), -var_pt(a, orb[2])])
+
+              # Двойственное ограничение: через каждую точку проходит <= 12 нетривиальных прямых
+              if K > 12:
+                  for j in range(52):
+                      col_lits = [var_pt(a, v) for a in range(K) for v in orbits[j]]
+                      add_card(col_lits, 12, False)
 
               for a in range(K):
                   for b in range(a + 1, K):
@@ -80,10 +92,11 @@ jobs:
                               va, vb = var_pt(a, x), var_pt(b, y)
                               clauses.extend([[-va, -vb, z], [-z, va], [-z, vb]])
                               inter_ab.append(z)
-                          add_exact_k(inter_ab, 1)
+                          add_card(inter_ab, 1, True)
 
-              for a in range(min(K, 4)):
-                  clauses.append([var_pt(a, orbits[a][0])])
+              # Symmetry breaking: первые 12 прямых распределяем по 3 на каждую из 4 орбит оси
+              for a in range(min(K, 12)):
+                  clauses.append([var_pt(a, orbits[a // 3][0])])
 
               fname = f"multi_k{K}.cnf"
               with open(fname, "w") as f:
@@ -91,20 +104,24 @@ jobs:
                   for c in clauses:
                       f.write(" ".join(map(str, c)) + " 0\n")
 
-              res = subprocess.run(["cadical", "-q", fname], capture_output=True, text=True)
+              t0 = time.time()
+              res = subprocess.run(["cadical", "-q", "-t", str(timeout_sec), fname], capture_output=True, text=True)
+              dt = time.time() - t0
               lines = res.stdout.splitlines()
-              status = next((ln for ln in lines if ln.startswith("s ")), "s UNKNOWN")
-              print(f"=== K = {K}: {status} (vars={top_var}, clauses={len(clauses)}) ===")
+              status = next((ln for ln in lines if ln.startswith("s ")), "s UNKNOWN (TIMEOUT)")
+              print(f"=== K = {K}: {status} in {dt:.2f}s (vars={top_var}, clauses={len(clauses)}) ===")
               if "SATISFIABLE" in status and "UNSAT" not in status:
                   vals = set()
                   for ln in lines:
                       if ln.startswith("v "):
                           vals.update(int(t) for t in ln.split()[1:] if int(t) > 0)
+                  covs = []
                   for a in range(K):
                       La = [x for x in range(1, P) if var_pt(a, x) in vals]
                       diffs = set((12 * (u - v)) % P for u in La for v in La if u != v)
-                      print(f"  L[{a}] (cov={len(diffs)}/156): {La}")
+                      covs.append(len(diffs))
+                  print(f"  min_cov={min(covs)}/156, max_cov={max(covs)}/156, L[0]={sorted([x for x in range(1, P) if var_pt(0, x) in vals])}")
 
-          for K in (2, 3, 4, 6, 8):
-              solve_k(K)
+          for K in (12, 13, 16, 20, 24):
+              solve_k(K, timeout_sec=25)
           EOF
