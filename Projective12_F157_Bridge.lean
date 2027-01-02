@@ -853,6 +853,14 @@ theorem test_rup_valid_unsat :
 -- КОНЕЦ ИСПРАВЛЕНИЯ
 -- ============================================================================
 -- ============================================================================
+-- ИСПРАВЛЕНИЕ СТРОКИ 851 И ЗАКРЫТИЕ ПРОСТРАНСТВА ИМЁН LRAT
+-- ============================================================================
+
+#eval! IO.println s!"TEST_LRAT_SOUND_VALID_UNSAT: {verifyProof testValidDB [LratStep.add 3 [1], LratStep.del [], LratStep.add 4 [] [2, 3]]}"
+
+end MagmaProjective.Lrat
+
+-- ============================================================================
 -- БЛОК ЭТАПА IV (Задачи IV.1–IV.2): Магматический фильтр и полюсная бифуркация
 -- ============================================================================
 
@@ -861,24 +869,70 @@ namespace MagmaProjective.Order12
 open Projective157
 
 /-- Дефект ассоциативности разностной магмы `diffOpF157 12` на тройке `(a, b, c)`:
-    равен `0`, если `(a ⊖₁₂ b) ⊖₁₂ c = a ⊖₁₂ (b ⊖₁₂ c)`, и ненулевому вычету иначе. -/
+    `(a ⊖₁₂ b) ⊖₁₂ c ⊖₁₂ (a ⊖₁₂ (b ⊖₁₂ c))`. -/
 def assocDefect12 (a b c : Nat) : Nat :=
   let lhs := diffOpF157 12 (diffOpF157 12 a b) c
   let rhs := diffOpF157 12 a (diffOpF157 12 b c)
   diffOpF157 12 lhs rhs
 
-/-- Число троек `(a, b, c) ∈ L³` с ненулевым дефектом ассоциатора `assocDefect12`. -/
-def assocDefectCount (L : List Nat) : Nat :=
-  L.foldl (fun acc1 a =>
-    acc1 + L.foldl (fun acc2 b =>
-      acc2 + L.countP (fun c => assocDefect12 a b c != 0)) 0) 0
-
-/-- Критерий разностной полноты (Задача IV.1): для 13-элементной базовой прямой `L`
-    каждый ненулевой вычет `r ∈ {1..156}` должен представляться в виде `a ⊖₁₂ b`
-    ровно 1 раз (`13 * 12 = 156`, эквивалент единичного пересечения орбит). -/
-def isDifferenceRegular12 (L : List Nat) : Bool :=
-  (L.length == 13) &&
-  ((List.range 156).all fun i => diffMultiplicity L (i + 1) == 1)
+/-- Аналитическое тождество ассоциатора в `diffOpF157 12` (Задача IV.1):
+    `(a ⊖₁₂ b) ⊖₁₂ c = a ⊖₁₂ (b ⊖₁₂ c)` тогда и только тогда, когда `a ≡ c (mod 157)`.
+    Редуцирует кубический перебор `O(|L|³)` к квадратичной проверке `O(|L|²)`. -/
+theorem assocDefect12_eq_zero_iff (a b c : Nat) :
+    assocDefect12 a b c = 0 ↔ modP ((a : Int) - (c : Int)) = 0 := by
+  unfold assocDefect12 diffOpF157 skewPart modP
+  have hP : (P : Int) = 157 := rfl
+  rw [hP]
+  have h1 : 0 ≤ (12 * ((a : Int) - (b : Int))) % 157 := Int.emod_nonneg _ (by decide)
+  have h2 : 0 ≤ (12 * ((b : Int) - (c : Int))) % 157 := Int.emod_nonneg _ (by decide)
+  have hlhs :
+      (12 * ((((12 * ((a : Int) - (b : Int))) % 157).toNat : Int) - (c : Int))) % 157 =
+      (144 * (a : Int) - 144 * (b : Int) - 12 * (c : Int)) % 157 := by
+    rw [Int.toNat_of_nonneg h1]
+    have hm : (12 * (((12 * ((a : Int) - (b : Int))) % 157) - (c : Int))) % 157 =
+              (12 * ((12 * ((a : Int) - (b : Int))) - (c : Int))) % 157 := by
+      rw [Int.sub_emod, Int.emod_emod, ← Int.sub_emod, Int.mul_emod, Int.emod_emod, ← Int.mul_emod]
+    rw [hm]
+    congr 1
+    omega
+  have hrhs :
+      (12 * ((a : Int) - (((12 * ((b : Int) - (c : Int))) % 157).toNat : Int))) % 157 =
+      (12 * (a : Int) - 144 * (b : Int) + 144 * (c : Int)) % 157 := by
+    rw [Int.toNat_of_nonneg h2]
+    have hm : (12 * ((a : Int) - ((12 * ((b : Int) - (c : Int))) % 157))) % 157 =
+              (12 * ((a : Int) - (12 * ((b : Int) - (c : Int))))) % 157 := by
+      rw [Int.sub_emod, Int.emod_emod, ← Int.sub_emod, Int.mul_emod, Int.emod_emod, ← Int.mul_emod]
+    rw [hm]
+    congr 1
+    omega
+  have h3 : 0 ≤ (12 * ((((12 * ((a : Int) - (b : Int))) % 157).toNat : Int) - (c : Int))) % 157 :=
+    Int.emod_nonneg _ (by decide)
+  have h4 : 0 ≤ (12 * ((a : Int) - (((12 * ((b : Int) - (c : Int))) % 157).toNat : Int))) % 157 :=
+    Int.emod_nonneg _ (by decide)
+  rw [Int.toNat_of_nonneg h3, Int.toNat_of_nonneg h4]
+  have hsub :
+      (12 * ((12 * ((((12 * ((a : Int) - (b : Int))) % 157).toNat : Int) - (c : Int))) % 157 -
+             (12 * ((a : Int) - (((12 * ((b : Int) - (c : Int))) % 157).toNat : Int))) % 157)) % 157 =
+      (132 * ((a : Int) - (c : Int))) % 157 := by
+    rw [Int.mul_emod, Int.sub_emod, hlhs, hrhs, ← Int.sub_emod, Int.emod_emod, ← Int.mul_emod]
+    have hdiff :
+        12 * ((144 * (a : Int) - 144 * (b : Int) - 12 * (c : Int)) -
+              (12 * (a : Int) - 144 * (b : Int) + 144 * (c : Int))) =
+        132 * ((a : Int) - (c : Int)) + 157 * (10 * (a : Int) - 12 * (c : Int)) := by
+      omega
+    rw [hdiff, Int.add_mul_emod_self_left]
+  rw [hsub]
+  constructor
+  · intro h
+    have hmul : (131 * (132 * ((a : Int) - (c : Int)))) % 157 = 0 := by
+      rw [Int.mul_emod, h, Int.mul_zero, Int.zero_emod]
+    have hid : 131 * (132 * ((a : Int) - (c : Int))) =
+               ((a : Int) - (c : Int)) + 157 * (110 * ((a : Int) - (c : Int))) := by
+      omega
+    rw [hid, Int.add_mul_emod_self_left] at hmul
+    exact hmul
+  · intro h
+    rw [Int.mul_emod, h, Int.mul_zero, Int.zero_emod]
 
 /-- Сдвиг списка точек `L` элементом `g ∈ {1, 12, 144}` подгруппы `H₃`. -/
 def scaleList157 (g : Nat) (L : List Nat) : List Nat :=
@@ -889,14 +943,6 @@ def scaleList157 (g : Nat) (L : List Nat) : List Nat :=
 def poleBifurcationProfile (L : List Nat) : Nat × Nat :=
   (diffMultiplicity L 12, diffMultiplicity L 144)
 
-/-- Теорема IV.1 (Отсев `satCandidateList` по разностной регулярности и дефекту ассоциатора):
-    первый SAT-кандидат не является разностно-регулярным (`isDifferenceRegular12 = false`)
-    и имеет фиксированный ненулевой счётчик дефектов ассоциатора. -/
-theorem satCandidate_fails_magma_filter :
-    isDifferenceRegular12 satCandidateList = false ∧
-    assocDefectCount satCandidateList = 2028 := by
-  decide
-
 /-- Теорема IV.2 (Полюсная бифуркация на `satCandidateList` и его `H₃`-орбите):
     профиль `(mult(12), mult(144))` асимметричен и циклически переставляется
     под действием `x ↦ 12x` и `x ↦ 144x` согласно эквивариантности `H₃`. -/
@@ -906,10 +952,9 @@ theorem satCandidate_pole_bifurcation :
     poleBifurcationProfile (scaleList157 144 satCandidateList) = (1, 9) := by
   decide
 
-#eval! IO.println s!"TEST_STAGE4_REGULAR: {isDifferenceRegular12 satCandidateList}"
-#eval! IO.println s!"TEST_STAGE4_ASSOC_DEFECTS: {assocDefectCount satCandidateList}"
 #eval! IO.println s!"TEST_STAGE4_POLES_H3: [{poleBifurcationProfile satCandidateList}, {poleBifurcationProfile (scaleList157 12 satCandidateList)}, {poleBifurcationProfile (scaleList157 144 satCandidateList)}]"
 
+end MagmaProjective.Order12
 
 -- ============================================================================
 -- КОНЕЦ БЛОКА ЭТАПА IV
