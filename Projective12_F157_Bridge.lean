@@ -751,7 +751,7 @@ theorem evalDB_foldl_del {assign : Nat → Bool} :
     ∀ (ids : List Nat) (db : ClauseDB),
       evalDB assign db = true →
       evalDB assign (ids.foldl (fun acc i => setSlot acc i none) db) = true
-  | [], db, hdb => hdb
+  | [], _, hdb => hdb
   | i :: rest, db, hdb =>
     evalDB_foldl_del rest (setSlot db i none) (evalDB_setSlot hdb trivial)
 
@@ -759,19 +759,22 @@ theorem stepLrat_preserves_eval {assign : Nat → Bool} {db db' : ClauseDB} {s :
     (hdb : evalDB assign db = true)
     (hstep : stepLrat db s = some db') :
     evalDB assign db' = true := by
+  revert hstep
   cases s with
   | del ids =>
+    intro hstep
     simp only [stepLrat, Option.some.injEq] at hstep
     subst db'
     exact evalDB_foldl_del ids db hdb
   | add id clause hints =>
+    intro hstep
     unfold stepLrat at hstep
     split at hstep
     · cases hstep
     · split at hstep
       · cases hstep
       · split at hstep
-        · rename_i _ h_hints
+        · rename_i _ _ h_hints
           simp only [Option.some.injEq] at hstep
           subst db'
           have hc_true : evalClause assign clause = true := by
@@ -799,10 +802,12 @@ theorem verifyProof_sound (initDB : ClauseDB) (proof : List LratStep)
   induction proof generalizing initDB with
   | nil => simp [verifyProof] at hver
   | cons s rest ih =>
+    revert hver
     cases rest with
     | nil =>
       cases s with
       | del ids =>
+        intro hver
         simp only [verifyProof] at hver
         split at hver
         · rename_i db' hstep
@@ -811,6 +816,7 @@ theorem verifyProof_sound (initDB : ClauseDB) (proof : List LratStep)
       | add id clause hints =>
         cases clause with
         | nil =>
+          intro hver
           simp only [verifyProof] at hver
           split at hver
           · rename_i db' hstep
@@ -820,17 +826,19 @@ theorem verifyProof_sound (initDB : ClauseDB) (proof : List LratStep)
             · split at hstep
               · cases hstep
               · split at hstep
-                · rename_i _ h_hints
+                · rename_i _ _ h_hints
                   exact runHints_unsat hdb hints [] (fun _ hx => by cases hx) h_hints
                 · cases hstep
           · cases hver
         | cons l ls =>
+          intro hver
           simp only [verifyProof] at hver
           split at hver
           · rename_i db' hstep
             exact ih db' hver (stepLrat_preserves_eval hdb hstep)
           · cases hver
     | cons s2 rest2 =>
+      intro hver
       simp only [verifyProof] at hver
       split at hver
       · rename_i db' hstep
@@ -845,5 +853,3 @@ theorem test_rup_valid_unsat :
 -- ============================================================================
 -- КОНЕЦ БЛОКА LRAT-ЗВУКОСТИ (ШАГ Б)
 -- ============================================================================
-
- 
