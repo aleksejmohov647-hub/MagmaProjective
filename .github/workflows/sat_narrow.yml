@@ -1,4 +1,4 @@
-name: SAT Barrier K16-24 q12
+name: SAT Incremental K14-18 q12
 on:
   workflow_dispatch:
   push:
@@ -12,7 +12,7 @@ jobs:
       - name: Install CaDiCaL
         run: sudo apt-get update && sudo apt-get install -y cadical
 
-      - name: Solve K = 16, 20, 24 in SAT-focused mode
+      - name: Incremental Extension from K=13 + Lex-Ordered K=14..16
         run: |
           python3 - << 'EOF'
           import subprocess, time
@@ -25,7 +25,23 @@ jobs:
           orbits = [[r, (12 * r) % P, (144 * r) % P] for r in reps]
           mults = [1, 12, 144]
 
-          def solve_k(K, timeout_sec=110):
+          # Проверенный каркас K = 13 из прошлого запуска (23.88s)
+          SEED_13 = [,
+ ,
+ ,
+ ,
+ ,
+ ,
+ ,
+ ,
+ ,
+ ,
+ ,
+ ,
+ ,
+          ]
+
+          def run_sat(K, seed_lines, timeout_sec=45, mode="--sat"):
               clauses = []
               top_var = K * 156
 
@@ -102,39 +118,51 @@ jobs:
                               inter_ab.append(z)
                           add_exact_1(inter_ab)
 
-              # Равномерное распределение K прямых по 4 точкам оси L_inf (по K/4 на каждую)
-              for a in range(K):
-                  clauses.append([var_pt(a, orbits[a % 4][0])])
+              # Фиксация seed-строк (если заданы)
+              for a, line in enumerate(seed_lines):
+                  s_line = set(line)
+                  for x in range(1, P):
+                      clauses.append([var_pt(a, x) if x in s_line else -var_pt(a, x)])
 
-              fname = f"barrier_k{K}.cnf"
+              # Распределение оставшихся строк по 4 точкам оси L_inf
+              for a in range(len(seed_lines), K):
+                  axis_idx = a // 3 if a < 12 else (a - 12) % 4
+                  clauses.append([var_pt(a, orbits[axis_idx][0])])
+
+              fname = f"inc_k{K}_s{len(seed_lines)}.cnf"
               with open(fname, "w") as f:
                   f.write(f"p cnf {top_var} {len(clauses)}\n")
                   for c in clauses:
                       f.write(" ".join(map(str, c)) + " 0\n")
 
               t0 = time.time()
-              res = subprocess.run(["cadical", "--sat", "-q", "-t", str(timeout_sec), fname], capture_output=True, text=True)
+              cmd = ["cadical", "-q", "-t", str(timeout_sec), fname]
+              if mode:
+                  cmd.insert(1, mode)
+              res = subprocess.run(cmd, capture_output=True, text=True)
               dt = time.time() - t0
               lines = res.stdout.splitlines()
               status = next((ln for ln in lines if ln.startswith("s ")), "s UNKNOWN (TIMEOUT)")
-              print(f"=== K = {K}: {status} in {dt:.2f}s (vars={top_var}, clauses={len(clauses)}) ===")
+              print(f"=== K={K} (seed={len(seed_lines)}): {status} in {dt:.2f}s (vars={top_var}, cls={len(clauses)}) ===")
               if "SATISFIABLE" in status and "UNSAT" not in status:
                   vals = set()
                   for ln in lines:
                       if ln.startswith("v "):
                           vals.update(int(t) for t in ln.split()[1:] if int(t) > 0)
-                  covs = []
-                  for a in range(K):
-                      La = [x for x in range(1, P) if var_pt(a, x) in vals]
-                      diffs = set((12 * (u - v)) % P for u in La for v in La if u != v)
-                      covs.append(len(diffs))
-                  print(f"  min_cov={min(covs)}/156, max_cov={max(covs)}/156, L[0]={sorted([x for x in range(1, P) if var_pt(0, x) in vals])}")
-                  return True
-              return False
+                  res_lines = [sorted([x for x in range(1, P) if var_pt(a, x) in vals]) for a in range(K)]
+                  print(f"  L[{K-1}] = {res_lines[-1]}")
+                  return res_lines
+              return None
 
-          for K in (16, 20, 24):
-              if not solve_k(K, timeout_sec=110):
+          # 1. Инкрементальное наращивание SEED_13 -> 14 -> 15 -> 16 -> 17
+          cur = list(SEED_13)
+          for target_k in (14, 15, 16, 17):
+              nxt = run_sat(target_k, cur, timeout_sec=20, mode="")
+              if nxt is None:
                   break
+              cur = nxt
+
+          # 2. Глобальный поиск для K = 14 и K = 15 без фиксированного seed
+          for gk in (14, 15):
+              run_sat(gk, [], timeout_sec=45, mode="--sat")
           EOF
-
-
