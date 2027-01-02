@@ -1,4 +1,3 @@
--- === [PROJECTIVE-12 ORBIT-3: БЛОК 1 НАЧАЛО] ===
 /-
   Projective12_Orbit3_Base.lean
   Орбитная редукция гипотетической проективной плоскости порядка q = 12
@@ -6,8 +5,6 @@
   с f = 1 неподвижной точкой и 52 орбитами длины 3 (1 + 3 * 52 = 157).
   Pure Lean 4 (`Init` only, zero `Mathlib`).
 -/
-
-import Projective12_Orbit3_Base
 
 import SkewMagma_ProjectiveOrder
 
@@ -152,4 +149,3 @@ theorem orbit3_pencil_rows_binary_disjoint (M : Orbit3Matrix12) (h : IsValidOrbi
     exact ((sum52_eq_zero_iff _).mp hsum0) j
 
 end MagmaProjective.Order12
--- === [PROJECTIVE-12 ORBIT-3: БЛОК 1 КОНЕЦ] ===
