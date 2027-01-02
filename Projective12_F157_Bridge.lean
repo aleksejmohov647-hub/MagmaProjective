@@ -848,23 +848,11 @@ theorem test_rup_valid_unsat :
 -- ============================================================================
 -- ИСПРАВЛЕНИЕ СТРОКИ 848 (ТЕСТОВЫЙ ВЫЗОВ #eval!)
 -- ============================================================================
-#eval! IO.println s!"TEST_LRAT_SOUND_VALID_UNSAT: {verifyProof testValidDB [LratStep.add 3 [1] [], LratStep.del [], LratStep.add 4 [] [2, 3]]}"
--- ============================================================================
--- КОНЕЦ ИСПРАВЛЕНИЯ
--- ============================================================================
--- ============================================================================
--- ИСПРАВЛЕНИЕ СТРОКИ 851 И ЗАКРЫТИЕ ПРОСТРАНСТВА ИМЁН LRAT
--- ============================================================================
-
-#eval! IO.println s!"TEST_LRAT_SOUND_VALID_UNSAT: {verifyProof testValidDB [LratStep.add 3 [1], LratStep.del [], LratStep.add 4 [] [2, 3]]}"
-
-end MagmaProjective.Lrat
-
 -- ============================================================================
 -- ИСПРАВЛЕНИЕ ТЕСТА LRAT И ЗАКРЫТИЕ ПРОСТРАНСТВА ИМЁН LRAT
 -- ============================================================================
 
-#eval! IO.println s!"TEST_LRAT_SOUND_VALID_UNSAT: {verifyProof testValidDB [LratStep.add 3 [1], LratStep.del [], LratStep.add 4 [] [2, 3]]}"
+#eval! IO.println s!"TEST_LRAT_SOUND_VALID_UNSAT: {verifyProof testValidDB [LratStep.add 3 [1] [], LratStep.del [], LratStep.add 4 [] [2, 3]]}"
 
 end MagmaProjective.Lrat
 
@@ -883,7 +871,6 @@ def assocDefect12 (a b c : Nat) : Nat :=
   let rhs := diffOpF157 12 a (diffOpF157 12 b c)
   diffOpF157 12 lhs rhs
 
-/-- Вспомогательная редукция модуля для разности после умножения на 12. -/
 theorem mod157_mul12_sub_left (x c : Int) :
     (12 * (x % 157 - c)) % 157 = (12 * (x - c)) % 157 := by
   rw [Int.mul_emod, Int.sub_emod, Int.emod_emod, ← Int.sub_emod, ← Int.mul_emod]
@@ -892,44 +879,52 @@ theorem mod157_mul12_sub_right (a y : Int) :
     (12 * (a - y % 157)) % 157 = (12 * (a - y)) % 157 := by
   rw [Int.mul_emod, Int.sub_emod, Int.emod_emod, ← Int.sub_emod, ← Int.mul_emod]
 
+theorem mod157_toNat_eq_zero_iff (z : Int) :
+    (z % 157).toNat = 0 ↔ z % 157 = 0 := by
+  have h0 : 0 ≤ z % 157 := Int.emod_nonneg z (by decide)
+  constructor
+  · intro h
+    have h1 := congrArg Int.ofNat h
+    rw [Int.ofNat_toNat, Int.max_eq_left h0] at h1
+    exact h1
+  · intro h
+    rw [h]
+    rfl
+
 /-- Аналитическое тождество ассоциатора в `diffOpF157 12` (Задача IV.1):
     `(a ⊖₁₂ b) ⊖₁₂ c = a ⊖₁₂ (b ⊖₁₂ c)` тогда и только тогда, когда `a ≡ c (mod 157)`. -/
 theorem assocDefect12_eq_zero_iff (a b c : Nat) :
     assocDefect12 a b c = 0 ↔ modP ((a : Int) - (c : Int)) = 0 := by
   dsimp only [assocDefect12, diffOpF157, skewPart, modP]
   have hP : (P : Int) = 157 := rfl
-  rw [hP]
+  rw [hP, mod157_toNat_eq_zero_iff, mod157_toNat_eq_zero_iff]
   have h1 : 0 ≤ (12 * ((a : Int) - (b : Int))) % 157 := Int.emod_nonneg _ (by decide)
   have h2 : 0 ≤ (12 * ((b : Int) - (c : Int))) % 157 := Int.emod_nonneg _ (by decide)
-  have hlhs :
-      (12 * ((((12 * ((a : Int) - (b : Int))) % 157).toNat : Int) - (c : Int))) % 157 =
-      (144 * (a : Int) - 144 * (b : Int) - 12 * (c : Int)) % 157 := by
-    rw [Int.toNat_of_nonneg h1, mod157_mul12_sub_left]
-    congr 1
-    omega
-  have hrhs :
-      (12 * ((a : Int) - (((12 * ((b : Int) - (c : Int))) % 157).toNat : Int))) % 157 =
-      (12 * (a : Int) - 144 * (b : Int) + 144 * (c : Int)) % 157 := by
-    rw [Int.toNat_of_nonneg h2, mod157_mul12_sub_right]
-    congr 1
-    omega
   have h3 : 0 ≤ (12 * ((((12 * ((a : Int) - (b : Int))) % 157).toNat : Int) - (c : Int))) % 157 :=
     Int.emod_nonneg _ (by decide)
   have h4 : 0 ≤ (12 * ((a : Int) - (((12 * ((b : Int) - (c : Int))) % 157).toNat : Int))) % 157 :=
     Int.emod_nonneg _ (by decide)
-  rw [Int.toNat_of_nonneg h3, Int.toNat_of_nonneg h4]
-  have hsub :
-      (12 * ((12 * ((((12 * ((a : Int) - (b : Int))) % 157).toNat : Int) - (c : Int))) % 157 -
-             (12 * ((a : Int) - (((12 * ((b : Int) - (c : Int))) % 157).toNat : Int))) % 157)) % 157 =
-      (132 * ((a : Int) - (c : Int))) % 157 := by
-    rw [Int.mul_emod, Int.sub_emod, hlhs, hrhs, ← Int.sub_emod, Int.emod_emod, ← Int.mul_emod]
-    have hdiff :
-        12 * ((144 * (a : Int) - 144 * (b : Int) - 12 * (c : Int)) -
-              (12 * (a : Int) - 144 * (b : Int) + 144 * (c : Int))) =
-        132 * ((a : Int) - (c : Int)) + 157 * (10 * (a : Int) - 12 * (c : Int)) := by
-      omega
-    rw [hdiff, Int.add_mul_emod_self_left]
-  rw [hsub]
+  rw [Int.toNat_of_nonneg h3, Int.toNat_of_nonneg h4,
+      Int.toNat_of_nonneg h1, Int.toNat_of_nonneg h2]
+  have hlhs :
+      (12 * ((12 * ((a : Int) - (b : Int))) % 157 - (c : Int))) % 157 =
+      (144 * (a : Int) - 144 * (b : Int) - 12 * (c : Int)) % 157 := by
+    rw [mod157_mul12_sub_left]
+    congr 1
+    omega
+  have hrhs :
+      (12 * ((a : Int) - (12 * ((b : Int) - (c : Int))) % 157)) % 157 =
+      (12 * (a : Int) - 144 * (b : Int) + 144 * (c : Int)) % 157 := by
+    rw [mod157_mul12_sub_right]
+    congr 1
+    omega
+  rw [mod157_mul12_sub_left, mod157_mul12_sub_right, hlhs, hrhs]
+  have hdiff :
+      12 * ((144 * (a : Int) - 144 * (b : Int) - 12 * (c : Int)) -
+            (12 * (a : Int) - 144 * (b : Int) + 144 * (c : Int))) =
+      132 * ((a : Int) - (c : Int)) + 157 * (10 * (a : Int) - 12 * (c : Int)) := by
+    omega
+  rw [hdiff, Int.add_mul_emod_self_left]
   constructor
   · intro h
     have hmul : (131 * (132 * ((a : Int) - (c : Int)))) % 157 = 0 := by
@@ -953,7 +948,7 @@ def poleBifurcationProfile (L : List Nat) : Nat × Nat :=
 
 /-- Теорема IV.2 (Полюсная бифуркация на `satCandidateList` и его `H₃`-орбите):
     профиль `(mult(12), mult(144))` асимметричен и преобразуется вдоль `H₃`-орбиты
-    `(1, 12, 144)` как `(9, 1) → (1, 9) → (1, 1)` (полюс `145` переходит в `12 → 144 → 1`). -/
+    `(1, 12, 144)` как `(9, 1) → (1, 9) → (1, 1)`. -/
 theorem satCandidate_pole_bifurcation :
     poleBifurcationProfile satCandidateList = (9, 1) ∧
     poleBifurcationProfile (scaleList157 12 satCandidateList) = (1, 9) ∧
