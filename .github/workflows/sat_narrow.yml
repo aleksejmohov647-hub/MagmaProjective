@@ -1,0 +1,88 @@
+name: SAT Narrow Orbit3 q12
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/sat_narrow.yml'
+
+jobs:
+  solve:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Build CaDiCaL
+        run: |
+          git clone --depth 1 https://github.com
+          cd cadical && ./configure && make -j$(nproc)
+
+      - name: Generate CNF and Solve
+        run: |
+          python3 - << 'EOF'
+          P = 157
+          def rep_h3(x):
+              return min(x, (12 * x) % P, (144 * x) % P)
+
+          reps = [x for x in range(1, P) if rep_h3(x) == x]
+          assert len(reps) == 52
+          orbits = [[r, (12 * r) % P, (144 * r) % P] for r in reps]
+
+          clauses = []
+          top_var = 156
+
+          def new_var():
+              global top_var
+              top_var += 1
+              return top_var
+
+          def add_exact_k(lits, k):
+              n = len(lits)
+              s = [[new_var() for _ in range(k + 1)] for _ in range(n + 1)]
+              clauses.append([s[0][0]])
+              for j in range(1, k + 1):
+                  clauses.append([-s[0][j]])
+              for i in range(1, n + 1):
+                  v = lits[i - 1]
+                  clauses.append([s[i][0]])
+                  for j in range(1, k + 1):
+                      clauses.append([-s[i-1][j], s[i][j]])
+                      clauses.append([-v, -s[i-1][j-1], s[i][j]])
+                      clauses.append([-s[i][j], s[i-1][j], v])
+                      clauses.append([-s[i][j], s[i-1][j], s[i-1][j-1]])
+              clauses.append([s[n][k]])
+
+          # (C2) Ось L_inf (орбиты 0..3): ровно 1 точка
+          add_exact_k([v for j in range(4) for v in orbits[j]], 1)
+
+          # (C3) 4 пучка inf (по 12 орбит): по 3 точки
+          for b in range(4):
+              lits = [v for j in range(4 + 12*b, 4 + 12*(b+1)) for v in orbits[j]]
+              add_exact_k(lits, 3)
+
+          # (C4) Самопересечение |L \cap 12*L| == 1
+          inter_vars = []
+          for x in range(1, P):
+              y = (12 * x) % P
+              z = new_var()
+              clauses.append([-x, -y, z])
+              clauses.append([-z, x])
+              clauses.append([-z, y])
+              inter_vars.append(z)
+          add_exact_k(inter_vars, 1)
+
+          # (C5) На каждой орбите не более 2 точек
+          for orb in orbits:
+              clauses.append([-orb[0], -orb[1], -orb[2]])
+
+          # Symmetry breaking на оси (орбиты 0..3)
+          for j in range(4):
+              r, r1, r2 = orbits[j]
+              clauses.append([-r1])
+              clauses.append([-r2])
+
+          with open("narrow_q12.cnf", "w") as f:
+              f.write(f"p cnf {top_var} {len(clauses)}\n")
+              for c in clauses:
+                  f.write(" ".join(map(str, c)) + " 0\n")
+          print(f"CNF ready: {top_var} vars, {len(clauses)} clauses")
+          EOF
+
+          ./cadical/build/cadical narrow_q12.cnf || true
