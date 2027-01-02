@@ -157,4 +157,38 @@ structure H3OrbitCarrier12 where
     (i ≠ i' ∨ s.val ≠ 0) →
     lineInter157 (baseLine i) (fun x => baseLine i' (actH3 s x)) = 1
 
+/-! ==========================================================================
+    ЭТАП III (Задача III.1): Спецификация узкой SAT-модели (одна 3-орбита)
+    ========================================================================== -/
+
+/-- Вес строки `L : Fin 157 → Bool` на выколотой оболочке `{1..156}`. -/
+def puncturedWeight157 (L : Fin 157 → Bool) : Nat :=
+  Fin.foldl 156 (fun acc i =>
+    acc + bitOf (L ⟨i.val + 1, Nat.succ_lt_succ i.isLt⟩)) 0
+
+/-- Число точек прямой `L` внутри `j`-й орбиты подгруппы `H₃`. -/
+def orbitHitCount (L : Fin 157 → Bool) (j : Fin 52) : Nat :=
+  bitOf (L (orbitElem j ⟨0, by decide⟩)) +
+  bitOf (L (orbitElem j ⟨1, by decide⟩)) +
+  bitOf (L (orbitElem j ⟨2, by decide⟩))
+
+/-- Предикат допустимой нетривиальной базовой прямой `L` для узкой SAT-модели
+    (156 булевых переменных `L 1 .. L 156`, без ловушки Зингера):
+    1) `L 0 = false` (не проходит через неподвижную точку `∞`).
+    2) Полный вес `L` равен `13`.
+    3) Пересечение с канонической осью `L_∞` (первые 4 орбиты `j < 4`) равно `1`.
+    4) Пересечение с каждой из 4 канонических групп пучка `∞` (по 12 орбит) равно `3`.
+    5) Единичное самопересечение под действием генератора `12`: `|L ∩ 12·L| = 1`.
+    6) Веса по всем 52 орбитам не превосходят `2`. -/
+def IsValidNontrivialBaseLine (L : Fin 157 → Bool) : Prop :=
+  L ⟨0, by decide⟩ = false ∧
+  puncturedWeight157 L = 13 ∧
+  (Fin.foldl 4 (fun acc k =>
+    acc + orbitHitCount L ⟨k.val, Nat.lt_trans k.isLt (by decide)⟩) 0 = 1) ∧
+  (∀ b : Fin 4,
+    Fin.foldl 12 (fun acc k =>
+      acc + orbitHitCount L ⟨4 + 12 * b.val + k.val, by omega⟩) 0 = 3) ∧
+  lineInter157 L (fun x => L (actH3 ⟨1, by decide⟩ x)) = 1 ∧
+  (∀ j : Fin 52, orbitHitCount L j ≤ 2)
+
 end MagmaProjective.Order12
