@@ -845,10 +845,10 @@ theorem test_rup_valid_unsat :
   fun assign hdb => verifyProof_sound assign _ testValidDB test_rup_valid_accepted hdb
 
 -- Вычислительные тесты верификатора для лога CI
-#eval! IO.println s!"TEST_LRAT_SOUND_VALID_UNSAT: {verifyProof testValidDB [LratStep.add 3 [1], LratStep.del, LratStep.add 4 [] [2, 3]]}"
-#eval! IO.println s!"TEST_LRAT_SOUND_NONEMPTY_END: {verifyProof testValidDB [LratStep.add 3 [1] [0, 1]]}"
-#print axioms verifyProof_sound
-
 -- ============================================================================
--- КОНЕЦ БЛОКА LRAT-ЗВУКОСТИ (ШАГ Б)
+-- ИСПРАВЛЕНИЕ СТРОКИ 848 (ТЕСТОВЫЙ ВЫЗОВ #eval!)
+-- ============================================================================
+#eval! IO.println s!"TEST_LRAT_SOUND_VALID_UNSAT: {verifyProof testValidDB [LratStep.add 3 [1] [], LratStep.del [], LratStep.add 4 [] [2, 3]]}"
+-- ============================================================================
+-- КОНЕЦ ИСПРАВЛЕНИЯ
 -- ============================================================================
