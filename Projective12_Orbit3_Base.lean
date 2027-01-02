@@ -117,8 +117,13 @@ theorem sum52_eq_zero_iff (f : Fin 52 → Nat) :
 theorem orbit3_center_axis_forced (M : Orbit3Matrix12) (h : IsValidOrbit3Params M) :
     M.fixFix = 1 ∧ sum52 M.fixRow = 12 ∧ sum52 M.fixCol = 4 := by
   obtain ⟨h1, h2, _⟩ := h
-  have hff := M.h_fixFix
-  omega
+  have hff_cases : M.fixFix = 0 ∨ M.fixFix = 1 := by
+    have := M.h_fixFix; omega
+  rcases hff_cases with h0 | h1'
+  · rw [h0] at h2
+    omega
+  · rw [h1'] at h1 h2
+    refine ⟨h1', by omega, by omega⟩
 
 /-- Теорема 1.2 (Бинарность и попарная дизъюнктность 4 орбит прямых пучка `∞`):
     Для любой орбиты прямых `i` с `M.fixCol i = 1`:
