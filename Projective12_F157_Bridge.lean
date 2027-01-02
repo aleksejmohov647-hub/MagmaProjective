@@ -529,20 +529,20 @@ theorem checkClauseStatus_conflict {assign : Nat → Bool} {falsified : List Int
           exact False.elim (checkClauseStatus_some_ne_conflict ls l h)
 
 def testValidDB : ClauseDB :=
-  #[some ([1, 2] : Clause), some ([-1, 2] : Clause), some ([-2] : Clause)]
+  #[some, some [-1, 2], some [-2]]
 
 theorem test_rup_valid_accepted :
     verifyProof testValidDB [
-      .add 3 ([2] : Clause),
-      .add 4 ([] : Clause) [2, 3]
+      .add 3 [2] (0 :: 1 :: []),
+      .add 4 [] (2 :: 3 :: [])
     ] = true := by
   decide
 
 def testMirrorDB : ClauseDB :=
-  #[some ([1, 2] : Clause), some ([-1, 2] : Clause)]
+  #[some, some [-1, 2]]
 
 theorem test_rup_mirror_rejected :
-    stepLrat testMirrorDB (.add 2 ([-2] : Clause)) = none := by
+    stepLrat testMirrorDB (.add 2 [-2] (0 :: 1 :: [])) = none := by
   decide
 
 end MagmaProjective.Lrat
