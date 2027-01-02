@@ -561,8 +561,9 @@ theorem evalDB_get_some {assign : Nat → Bool} {db : ClauseDB} {hid : Nat} {hc 
   rw [Array.all_eq_true] at hdb
   by_cases h_lt : hid < db.size
   · rw [Array.getD, dite_eq_left h_lt] at hslot
+    have h_get : db[hid] = some hc := hslot
     have h_all := hdb hid h_lt
-    rw [hslot] at h_all
+    rw [h_get] at h_all
     exact h_all
   · rw [Array.getD, dite_eq_right h_lt] at hslot
     cases hslot
@@ -612,7 +613,8 @@ theorem checkClauseStatus_unit {assign : Nat → Bool} {falsified : List Int}
               · cases ha
             refine checkClauseStatus_unit hf ls (some l) u h h_or' ?_
             intro a ha hne
-            cases ha
+            simp only [Option.some.injEq] at ha
+            subst ha
             exact False.elim (hne rfl)
           | some a =>
             dsimp at h
@@ -669,4 +671,3 @@ theorem runHints_unsat {assign : Nat → Bool} {db : ClauseDB}
 -- ============================================================================
 
 end MagmaProjective.Lrat
- 
