@@ -217,7 +217,9 @@ private theorem powModN_add (q base a b : Nat) :
     rw [Nat.add_succ]
     dsimp only [powModN]
     rw [ih, Nat.mul_mod ((powModN q base a * powModN q base m) % shellSize q) base,
-        Nat.mod_mod, ← Nat.mul_mod, Nat.mul_assoc]
+        Nat.mod_mod, ← Nat.mul_mod, Nat.mul_assoc,
+        Nat.mul_mod (powModN q base a) (powModN q base m * base),
+        Nat.mod_mod, ← Nat.mul_mod]
 
 private theorem powModN_mul (q base a b : Nat) :
     powModN q base (a * b) = powModN q (powModN q base a) b := by
@@ -352,7 +354,7 @@ def frobeniusPermMat (q : Nat) (i j : Fin (shellSize q)) : Int :=
     и скрученной коммутации Фробениуса–Зингера):
     1) Начало координат `0` является неподвижной точкой `F_q` (`(F_q)_{0,0} = 1`),
        выделяющей выколотую оболочку чётной размерности `N(q) - 1 = q * (q + 1)`.
-    2) Сдвиг Зингера `T_q` не имеет неподвижных точек (`(T_q)_{i,i} = 0`).
+    2) При `1 ≤ q` сдвиг Зингера `T_q` не имеет неподвижных точек (`(T_q)_{i,i} = 0`).
     3) Отображение Фробениуса `j ↦ (q * j) % N(q)` является строгой биекцией на `{0, ..., N(q) - 1}`
        для любого `q : Nat` (с явным обратным `i ↦ (q² * i) % N(q)`).
     4) Выполняется аффинное скручивание сдвига автоморфизмом Фробениуса:
@@ -360,7 +362,7 @@ def frobeniusPermMat (q : Nat) (i j : Fin (shellSize q)) : Int :=
 theorem singer_frobenius_structure (q : Nat) :
     frobeniusPermMat q ⟨0, shellSize_pos q⟩ ⟨0, shellSize_pos q⟩ = 1 ∧
     shellSize q - 1 = q * (q + 1) ∧
-    (∀ i : Fin (shellSize q), singerShiftMat q i i = 0) ∧
+    (1 ≤ q → ∀ i : Fin (shellSize q), singerShiftMat q i i = 0) ∧
     (∀ j : Fin (shellSize q), (q * q * ((q * j.val) % shellSize q)) % shellSize q = j.val) ∧
     (∀ j : Nat, (q * (j + 1)) % shellSize q = ((q * j) % shellSize q + q) % shellSize q) := by
   refine ⟨?_, ?_, ?_, ?_, ?_⟩
@@ -370,7 +372,7 @@ theorem singer_frobenius_structure (q : Nat) :
   · unfold shellSize
     rw [Nat.mul_add, Nat.mul_one]
     omega
-  · intro i
+  · intro hq1 i
     dsimp only [singerShiftMat]
     apply ite_eq_right
     intro heq
@@ -379,6 +381,7 @@ theorem singer_frobenius_structure (q : Nat) :
     · rw [hlast, Nat.mod_self] at heq
       have h0 : i.val = 0 := heq
       rw [h0] at hlast
+      have hq2 : 1 ≤ q * q := Nat.mul_le_mul hq1 hq1
       unfold shellSize at hlast
       omega
     · have hmod : (i.val + 1) % shellSize q = i.val + 1 :=
