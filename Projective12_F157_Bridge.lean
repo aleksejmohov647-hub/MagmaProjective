@@ -690,7 +690,6 @@ theorem runHints_unsat {assign : Nat → Bool} {db : ClauseDB}
 -- ============================================================================
 -- КОНЕЦ БЛОКА LRAT-ЗВУКОСТИ (ШАГ А)
 -- ============================================================================
-
 -- ============================================================================
 -- БЛОК LRAT-ЗВУКОСТИ (ШАГ Б): Инвариант базы и главная теорема verifyProof_sound
 -- ============================================================================
@@ -755,26 +754,23 @@ theorem evalDB_foldl_del {assign : Nat → Bool} :
   | i :: rest, db, hdb =>
     evalDB_foldl_del rest (setSlot db i none) (evalDB_setSlot hdb trivial)
 
-theorem stepLrat_preserves_eval {assign : Nat → Bool} {db db' : ClauseDB} {s : LratStep}
-    (hdb : evalDB assign db = true)
-    (hstep : stepLrat db s = some db') :
-    evalDB assign db' = true := by
-  revert hstep
-  cases s with
-  | del ids =>
-    intro hstep
+theorem stepLrat_preserves_eval {assign : Nat → Bool} {db db' : ClauseDB} :
+    ∀ (s : LratStep),
+      evalDB assign db = true →
+      stepLrat db s = some db' →
+      evalDB assign db' = true
+  | .del ids, hdb, hstep => by
     simp only [stepLrat, Option.some.injEq] at hstep
     subst db'
     exact evalDB_foldl_del ids db hdb
-  | add id clause hints =>
-    intro hstep
+  | .add id clause hints, hdb, hstep => by
     unfold stepLrat at hstep
     split at hstep
     · cases hstep
     · split at hstep
       · cases hstep
       · split at hstep
-        · rename_i _ _ h_hints
+        · rename_i h_hints
           simp only [Option.some.injEq] at hstep
           subst db'
           have hc_true : evalClause assign clause = true := by
@@ -796,59 +792,50 @@ theorem stepLrat_preserves_eval {assign : Nat → Bool} {db db' : ClauseDB} {s :
 /-- Главная теорема звукости LRAT/RUP-верификатора на чистом `Init` (Задача III.3):
     если `verifyProof initDB proof = true`, то исходная КНФ `initDB` невыполнима
     ни при каком означивании `assign : Nat → Bool`. -/
-theorem verifyProof_sound (initDB : ClauseDB) (proof : List LratStep)
-    (hver : verifyProof initDB proof = true)
-    (assign : Nat → Bool) (hdb : evalDB assign initDB = true) : False := by
-  induction proof generalizing initDB with
-  | nil => simp [verifyProof] at hver
-  | cons s rest ih =>
-    revert hver
-    cases rest with
-    | nil =>
-      cases s with
-      | del ids =>
-        intro hver
-        simp only [verifyProof] at hver
-        split at hver
-        · rename_i db' hstep
-          exact ih db' hver (stepLrat_preserves_eval hdb hstep)
-        · cases hver
-      | add id clause hints =>
-        cases clause with
-        | nil =>
-          intro hver
-          simp only [verifyProof] at hver
-          split at hver
-          · rename_i db' hstep
-            unfold stepLrat at hstep
-            split at hstep
-            · cases hstep
-            · split at hstep
-              · cases hstep
-              · split at hstep
-                · rename_i _ _ h_hints
-                  exact runHints_unsat hdb hints [] (fun _ hx => by cases hx) h_hints
-                · cases hstep
-          · cases hver
-        | cons l ls =>
-          intro hver
-          simp only [verifyProof] at hver
-          split at hver
-          · rename_i db' hstep
-            exact ih db' hver (stepLrat_preserves_eval hdb hstep)
-          · cases hver
-    | cons s2 rest2 =>
-      intro hver
-      simp only [verifyProof] at hver
-      split at hver
-      · rename_i db' hstep
-        exact ih db' hver (stepLrat_preserves_eval hdb hstep)
-      · cases hver
+theorem verifyProof_sound (assign : Nat → Bool) :
+    ∀ (proof : List LratStep) (initDB : ClauseDB),
+      verifyProof initDB proof = true →
+      evalDB assign initDB = true →
+      False
+  | [], _, hver, _ => by simp [verifyProof] at hver
+  | [.del ids], initDB, hver, hdb => by
+    simp only [verifyProof] at hver
+    split at hver
+    · rename_i db' hstep
+      exact verifyProof_sound assign [] db' hver (stepLrat_preserves_eval (.del ids) hdb hstep)
+    · cases hver
+  | [.add id [] hints], initDB, hver, hdb => by
+    simp only [verifyProof] at hver
+    split at hver
+    · rename_i db' hstep
+      unfold stepLrat at hstep
+      split at hstep
+      · cases hstep
+      · split at hstep
+        · cases hstep
+        · split at hstep
+          · rename_i h_hints
+            exact runHints_unsat hdb hints [] (fun _ hx => by cases hx) h_hints
+          · cases hstep
+    · cases hver
+  | [.add id (l :: ls) hints], initDB, hver, hdb => by
+    simp only [verifyProof] at hver
+    split at hver
+    · rename_i db' hstep
+      exact verifyProof_sound assign [] db' hver
+        (stepLrat_preserves_eval (.add id (l :: ls) hints) hdb hstep)
+    · cases hver
+  | s1 :: s2 :: rest, initDB, hver, hdb => by
+    simp only [verifyProof] at hver
+    split at hver
+    · rename_i db' hstep
+      exact verifyProof_sound assign (s2 :: rest) db' hver (stepLrat_preserves_eval s1 hdb hstep)
+    · cases hver
 
 /-- Контрольная проверка композиции `verifyProof_sound` на тестовой базе. -/
 theorem test_rup_valid_unsat :
     ∀ (assign : Nat → Bool), evalDB assign testValidDB = true → False :=
-  verifyProof_sound testValidDB _ test_rup_valid_accepted
+  fun assign hdb => verifyProof_sound assign _ testValidDB test_rup_valid_accepted hdb
 
 -- ============================================================================
 -- КОНЕЦ БЛОКА LRAT-ЗВУКОСТИ (ШАГ Б)
