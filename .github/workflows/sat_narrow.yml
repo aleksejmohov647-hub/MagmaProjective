@@ -1,4 +1,4 @@
-name: SAT Incremental K14-18 q12
+name: SAT Incremental K13-18 q12
 on:
   workflow_dispatch:
   push:
@@ -12,152 +12,118 @@ jobs:
       - name: Install CaDiCaL
         run: sudo apt-get update && sudo apt-get install -y cadical
 
-      - name: Incremental Extension from K=13
+      - name: Run Incremental Solver
         run: |
           python3 - << 'EOF'
           import subprocess, time
 
           P = 157
-          def rep_h3(x):
-              return min(x, (12 * x) % P, (144 * x) % P)
-
-          reps = [x for x in range(1, P) if rep_h3(x) == x]
-          orbits = [[r, (12 * r) % P, (144 * r) % P] for r in reps]
+          reps = [x for x in range(1, P) if min(x, (12*x)%P, (144*x)%P) == x]
+          orbits = [[r, (12*r)%P, (144*r)%P] for r in reps]
           mults = [1, 12, 144]
 
-          SEED_13 = [,
- ,
- ,
- ,
- ,
- ,
- ,
- ,
- ,
- ,
- ,
- ,
-              [1, 9, 19, 50, 59, 61, 88, 92, 94, 101, 112, 116, 130]
-          ]
+          def run_sat(K, seed, sec, sat_mode=False):
+              cls = []
+              top = K * 156
+              vp = lambda a, x: a * 156 + x
 
-          def run_sat(K, seed_lines, timeout_sec=45, mode="--sat"):
-              clauses = []
-              top_var = K * 156
+              def nv():
+                  nonlocal top
+                  top += 1
+                  return top
 
-              def var_pt(line_idx, x):
-                  return line_idx * 156 + x
-
-              def new_var():
-                  nonlocal top_var
-                  top_var += 1
-                  return top_var
-
-              def add_exact_1(lits):
+              def ex1(lits):
                   n = len(lits)
-                  clauses.append(list(lits))
-                  s = [new_var() for _ in range(n - 1)]
-                  clauses.append([-lits[0], s[0]])
+                  cls.append(list(lits))
+                  s = [nv() for _ in range(n - 1)]
+                  cls.append([-lits[0], s[0]])
                   for i in range(1, n - 1):
-                      clauses.append([-s[i-1], s[i]])
-                      clauses.append([-lits[i], s[i]])
-                      clauses.append([-s[i-1], -lits[i]])
-                  clauses.append([-s[n-2], -lits[n-1]])
+                      cls.extend([[-s[i-1], s[i]], [-lits[i], s[i]], [-s[i-1], -lits[i]]])
+                  cls.append([-s[n-2], -lits[n-1]])
 
-              def add_card(lits, k, exact=True):
+              def card(lits, k, exact=True):
                   n = len(lits)
-                  if k >= n:
-                      return
-                  s = [[new_var() for _ in range(k + 2)] for _ in range(n + 1)]
-                  clauses.append([s[0][0]])
-                  for j in range(1, k + 2):
-                      clauses.append([-s[0][j]])
+                  if k >= n: return
+                  s = [[nv() for _ in range(k + 2)] for _ in range(n + 1)]
+                  cls.append([s[0][0]])
+                  for j in range(1, k + 2): cls.append([-s[0][j]])
                   for i in range(1, n + 1):
                       v = lits[i - 1]
-                      clauses.append([s[i][0]])
+                      cls.append([s[i][0]])
                       for j in range(1, k + 2):
-                          clauses.append([-s[i-1][j], s[i][j]])
-                          clauses.append([-v, -s[i-1][j-1], s[i][j]])
+                          cls.append([-s[i-1][j], s[i][j]])
+                          cls.append([-v, -s[i-1][j-1], s[i][j]])
                           if exact:
-                              clauses.append([-s[i][j], s[i-1][j], v])
-                              clauses.append([-s[i][j], s[i-1][j], s[i-1][j-1]])
-                  if exact:
-                      clauses.append([s[n][k]])
-                  clauses.append([-s[n][k + 1]])
+                              cls.extend([[-s[i][j], s[i-1][j], v], [-s[i][j], s[i-1][j], s[i-1][j-1]]])
+                  if exact: cls.append([s[n][k]])
+                  cls.append([-s[n][k + 1]])
 
               for a in range(K):
-                  add_exact_1([var_pt(a, v) for j in range(4) for v in orbits[j]])
+                  ex1([vp(a, v) for j in range(4) for v in orbits[j]])
                   for b in range(4):
-                      lits = [var_pt(a, v) for j in range(4 + 12*b, 4 + 12*(b+1)) for v in orbits[j]]
-                      add_card(lits, 3, True)
-                  inter_self = []
+                      card([vp(a, v) for j in range(4+12*b, 4+12*(b+1)) for v in orbits[j]], 3, True)
+                  iself = []
                   for x in range(1, P):
-                      y = (12 * x) % P
-                      z = new_var()
-                      va, vb = var_pt(a, x), var_pt(a, y)
-                      clauses.extend([[-va, -vb, z], [-z, va], [-z, vb]])
-                      inter_self.append(z)
-                  add_exact_1(inter_self)
+                      z = nv()
+                      va, vb = vp(a, x), vp(a, (12*x)%P)
+                      cls.extend([[-va, -vb, z], [-z, va], [-z, vb]])
+                      iself.append(z)
+                  ex1(iself)
                   for orb in orbits:
-                      clauses.append([-var_pt(a, orb[0]), -var_pt(a, orb[1]), -var_pt(a, orb[2])])
+                      cls.append([-vp(a, orb[0]), -vp(a, orb[1]), -vp(a, orb[2])])
 
               if K * 3 > 12:
                   for x in range(1, P):
-                      pt_lits = [var_pt(a, (g * x) % P) for a in range(K) for g in mults]
-                      add_card(pt_lits, 12, False)
+                      card([vp(a, (g*x)%P) for a in range(K) for g in mults], 12, False)
 
               for a in range(K):
                   for b in range(a + 1, K):
                       for g in mults:
-                          inter_ab = []
+                          iab = []
                           for x in range(1, P):
-                              y = (g * x) % P
-                              z = new_var()
-                              va, vb = var_pt(a, x), var_pt(b, y)
-                              clauses.extend([[-va, -vb, z], [-z, va], [-z, vb]])
-                              inter_ab.append(z)
-                          add_exact_1(inter_ab)
+                              z = nv()
+                              va, vb = vp(a, x), vp(b, (g*x)%P)
+                              cls.extend([[-va, -vb, z], [-z, va], [-z, vb]])
+                              iab.append(z)
+                          ex1(iab)
 
-              for a, line in enumerate(seed_lines):
-                  s_line = set(line)
+              for a, line in enumerate(seed):
+                  st = set(line)
                   for x in range(1, P):
-                      clauses.append([var_pt(a, x) if x in s_line else -var_pt(a, x)])
+                      cls.append([vp(a, x) if x in st else -vp(a, x)])
 
-              for a in range(len(seed_lines), K):
-                  axis_idx = a // 3 if a < 12 else (a - 12) % 4
-                  clauses.append([var_pt(a, orbits[axis_idx][0])])
+              for a in range(len(seed), K):
+                  ax = a // 3 if a < 12 else (a - 12) % 4
+                  cls.append([vp(a, orbits[ax][0])])
 
-              fname = f"inc_k{K}_s{len(seed_lines)}.cnf"
-              with open(fname, "w") as f:
-                  f.write(f"p cnf {top_var} {len(clauses)}\n")
-                  for c in clauses:
-                      f.write(" ".join(map(str, c)) + " 0\n")
+              fn = f"k{K}_s{len(seed)}.cnf"
+              with open(fn, "w") as f:
+                  f.write(f"p cnf {top} {len(cls)}\n")
+                  for c in cls: f.write(" ".join(map(str, c)) + " 0\n")
 
+              cmd = ["cadical", "-q", "-t", str(sec), fn]
+              if sat_mode: cmd.insert(1, "--sat")
               t0 = time.time()
-              cmd = ["cadical", "-q", "-t", str(timeout_sec), fname]
-              if mode:
-                  cmd.insert(1, mode)
               res = subprocess.run(cmd, capture_output=True, text=True)
               dt = time.time() - t0
-              lines = res.stdout.splitlines()
-              status = next((ln for ln in lines if ln.startswith("s ")), "s UNKNOWN (TIMEOUT)")
-              print(f"=== K={K} (seed={len(seed_lines)}): {status} in {dt:.2f}s (vars={top_var}, cls={len(clauses)}) ===")
-              if "SATISFIABLE" in status and "UNSAT" not in status:
+              out = res.stdout.splitlines()
+              st = next((l for l in out if l.startswith("s ")), "s TIMEOUT")
+              print(f"K={K} (seed={len(seed)}): {st} [{dt:.2f}s, vars={top}, cls={len(cls)}]")
+              if "SATISFIABLE" in st and "UNSAT" not in st:
                   vals = set()
-                  for ln in lines:
-                      if ln.startswith("v "):
-                          vals.update(int(t) for t in ln.split()[1:] if int(t) > 0)
-                  res_lines = [sorted([x for x in range(1, P) if var_pt(a, x) in vals]) for a in range(K)]
-                  print(f"  L[{K-1}] = {res_lines[-1]}")
-                  return res_lines
+                  for l in out:
+                      if l.startswith("v "):
+                          vals.update(int(t) for t in l.split()[1:] if int(t) > 0)
+                  sol = [sorted([x for x in range(1, P) if vp(a, x) in vals]) for a in range(K)]
+                  print(f"  L[{K-1}] = {sol[-1]}")
+                  return sol
               return None
 
-          cur = list(SEED_13)
-          for target_k in (14, 15, 16, 17):
-              nxt = run_sat(target_k, cur, timeout_sec=20, mode="")
-              if nxt is None:
-                  break
-              cur = nxt
-
-          for gk in (14, 15):
-              run_sat(gk, [], timeout_sec=45, mode="--sat")
+          cur = run_sat(13, [], 60, False)
+          if cur:
+              for tk in range(14, 21):
+                  nxt = run_sat(tk, cur, 25, False)
+                  if not nxt: break
+                  cur = nxt
+          run_sat(14, [], 60, True)
           EOF
