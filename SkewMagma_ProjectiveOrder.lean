@@ -193,7 +193,7 @@ theorem universal_diffShell_latin_square (q : Nat) :
       simp
     exact eq_of_sub_emodN_zero q a₁ a₂ ha₁ ha₂ hdiff
 
-/-! ==========================================================================
+ /-! ==========================================================================
     III. КОНСТРУКТИВНАЯ ТЕОРЕМА О 3-ОРБИТЕ ФРОБЕНИУСА И ОБСТРУКЦИИ ЗИНГЕРА
     ========================================================================== -/
 
@@ -219,7 +219,7 @@ private theorem powModN_add (q base a b : Nat) :
     rw [ih, Nat.mul_mod ((powModN q base a * powModN q base m) % shellSize q) base,
         Nat.mod_mod, ← Nat.mul_mod, Nat.mul_assoc,
         Nat.mul_mod (powModN q base a) (powModN q base m * base),
-        Nat.mod_mod, ← Nat.mul_mod]
+        powModN_mod_self, ← Nat.mul_mod]
 
 private theorem powModN_mul (q base a b : Nat) :
     powModN q base (a * b) = powModN q (powModN q base a) b := by
