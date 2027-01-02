@@ -879,6 +879,10 @@ theorem mod157_mul12_sub_right (a y : Int) :
     (12 * (a - y % 157)) % 157 = (12 * (a - y)) % 157 := by
   rw [Int.mul_emod, Int.sub_emod, Int.emod_emod, ← Int.sub_emod, ← Int.mul_emod]
 
+theorem mod157_mul12_sub_both (x y : Int) :
+    (12 * (x % 157 - y % 157)) % 157 = (12 * (x - y)) % 157 := by
+  rw [Int.mul_emod, Int.sub_emod, Int.emod_emod, Int.emod_emod, ← Int.sub_emod, ← Int.mul_emod]
+
 theorem mod157_toNat_eq_zero_iff (z : Int) :
     (z % 157).toNat = 0 ↔ z % 157 = 0 := by
   have h0 : 0 ≤ z % 157 := Int.emod_nonneg z (by decide)
@@ -911,7 +915,7 @@ theorem assocDefect12_eq_zero_iff (a b c : Nat) :
     rw [mod157_mul12_sub_right]
     congr 1
     omega
-  rw [Int.mul_emod, Int.sub_emod, hlhs, hrhs, ← Int.sub_emod, ← Int.mul_emod]
+  rw [hlhs, hrhs, mod157_mul12_sub_both]
   have hdiff :
       12 * ((144 * (a : Int) - 144 * (b : Int) - 12 * (c : Int)) -
             (12 * (a : Int) - 144 * (b : Int) + 144 * (c : Int))) =
