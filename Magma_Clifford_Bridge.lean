@@ -247,6 +247,8 @@ theorem unified_projective_magma_clifford_bridge :
 
 -- === [MAGMA-CLIFFORD UNIFIED BRIDGE END] ===
 ------------------------------------------------------------------------------
+  -- === [MAGMA-CLIFFORD PROJECTIVE IMMERSION: БЛОК 1 НАЧАЛО] ===
+
 /-! ==========================================================================
     IV. ПОГРУЖЕНИЕ ПРОЕКТИВНЫХ ПЛОСКОСТЕЙ PG(2, q) И ВЫХОД `F_q` ИЗ `so(N(q))`
     ========================================================================== -/
@@ -260,9 +262,11 @@ structure ProjectivePlaneShell (q : Nat) where
   point_degree : ∀ p : Fin (shellSize q),
     Fin.foldl (shellSize q) (fun acc l => acc + if inc l p then 1 else 0) 0 = q + 1
   two_points_unique_line : ∀ p₁ p₂ : Fin (shellSize q), p₁ ≠ p₂ →
-    ∃! l : Fin (shellSize q), inc l p₁ = true ∧ inc l p₂ = true
+    ∃ l : Fin (shellSize q), (inc l p₁ = true ∧ inc l p₂ = true) ∧
+      ∀ l' : Fin (shellSize q), (inc l' p₁ = true ∧ inc l' p₂ = true) → l' = l
   two_lines_unique_point : ∀ l₁ l₂ : Fin (shellSize q), l₁ ≠ l₂ →
-    ∃! p : Fin (shellSize q), inc l₁ p = true ∧ inc l₂ p = true
+    ∃ p : Fin (shellSize q), (inc l₁ p = true ∧ inc l₂ p = true) ∧
+      ∀ p' : Fin (shellSize q), (inc l₁ p' = true ∧ inc l₂ p' = true) → p' = p
 
 /-- Вычислимый поиск прямой через `Fin.foldl` (без `Classical.choose` и аксиомы выбора). -/
 def findLineOfPoints {q : Nat} (Π : ProjectivePlaneShell q)
@@ -333,3 +337,9 @@ theorem frobenius_escapes_so_for_all_q (q : Nat) :
   refine ⟨fun hskew => ?_, ?_⟩
   · have h := hskew ⟨0, shellSize_pos q⟩ ⟨0, shellSize_pos q⟩; rw [h00] at h; omega
   · dsimp only [opSymDefect]; rw [h00]; decide
+
+-- === [MAGMA-CLIFFORD PROJECTIVE IMMERSION: БЛОК 1 КОНЕЦ] ===
+
+end MagmaProjective
+-- === [MAGMA-CLIFFORD UNIFIED BRIDGE END] ===
+  
