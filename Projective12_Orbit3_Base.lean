@@ -120,7 +120,7 @@ theorem orbit3_center_axis_forced (M : Orbit3Matrix12) (h : IsValidOrbit3Params 
   have hff_cases : M.fixFix = 0 ∨ M.fixFix = 1 := by
     have := M.h_fixFix; omega
   rcases hff_cases with h0 | h1'
-  · rw [h0] at h2
+  · rw [h0, Nat.zero_add] at h2
     omega
   · rw [h1'] at h1 h2
     refine ⟨h1', by omega, by omega⟩
