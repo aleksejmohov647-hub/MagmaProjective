@@ -848,11 +848,12 @@ theorem test_rup_valid_unsat :
 -- ============================================================================
 -- ИСПРАВЛЕНИЕ СТРОКИ 848 (ТЕСТОВЫЙ ВЫЗОВ #eval!)
 -- ============================================================================
+
 -- ============================================================================
 -- ИСПРАВЛЕНИЕ ТЕСТА LRAT И ЗАКРЫТИЕ ПРОСТРАНСТВА ИМЁН LRAT
 -- ============================================================================
 
-#eval! IO.println s!"TEST_LRAT_SOUND_VALID_UNSAT: {verifyProof testValidDB [LratStep.add 3, LratStep.del [], LratStep.add 4 [] [2, 3]]}"
+#eval! IO.println s!"TEST_LRAT_SOUND_VALID_UNSAT: {verifyProof testValidDB [LratStep.add 3 [1] [], LratStep.del [], LratStep.add 4 [] [2, 3]]}"
 
 end MagmaProjective.Lrat
 
@@ -893,43 +894,47 @@ theorem mod157_toNat_eq_zero_iff (z : Int) :
 theorem assocDefect12_eq_zero_iff (a b c : Nat) :
     assocDefect12 a b c = 0 ↔ modP ((a : Int) - (c : Int)) = 0 := by
   dsimp only [assocDefect12, diffOpF157, skewPart, modP]
-  have hP : (P : Int) = 157 := rfl
-  rw [hP, mod157_toNat_eq_zero_iff, mod157_toNat_eq_zero_iff]
+  change ((12 * ((((12 * ((a : Int) - (b : Int))) % 157).toNat : Int) - (c : Int))) % 157 -
+          (((12 * ((a : Int) - (((12 * ((b : Int) - (c : Int))) % 157).toNat : Int))) % 157).toNat : Int)) *
+         12 % 157 |>.toNat = 0 ↔ ((a : Int) - (c : Int)) % 157 |>.toNat = 0
+  rw [mod157_toNat_eq_zero_iff, mod157_toNat_eq_zero_iff]
   have h1 : 0 ≤ (12 * ((a : Int) - (b : Int))) % 157 := Int.emod_nonneg _ (by decide)
   have h2 : 0 ≤ (12 * ((b : Int) - (c : Int))) % 157 := Int.emod_nonneg _ (by decide)
-  have h3 : 0 ≤ (12 * ((((12 * ((a : Int) - (b : Int))) % 157).toNat : Int) - (c : Int))) % 157 :=
-    Int.emod_nonneg _ (by decide)
-  have h4 : 0 ≤ (12 * ((a : Int) - (((12 * ((b : Int) - (c : Int))) % 157).toNat : Int))) % 157 :=
-    Int.emod_nonneg _ (by decide)
-  rw [Int.toNat_of_nonneg h3, Int.toNat_of_nonneg h4,
-      Int.toNat_of_nonneg h1, Int.toNat_of_nonneg h2]
-  have hlhs :
-      (12 * ((12 * ((a : Int) - (b : Int))) % 157 - (c : Int))) % 157 =
-      (144 * (a : Int) - 144 * (b : Int) - 12 * (c : Int)) % 157 := by
+  rw [Int.toNat_of_nonneg h1, Int.toNat_of_nonneg h2]
+  have h3 : 0 ≤ (12 * ((12 * ((a : Int) - (b : Int))) % 157 - (c : Int))) % 157 := Int.emod_nonneg _ (by decide)
+  have h4 : 0 ≤ (12 * ((a : Int) - (12 * ((b : Int) - (c : Int))) % 157)) % 157 := Int.emod_nonneg _ (by decide)
+  rw [Int.toNat_of_nonneg h3, Int.toNat_of_nonneg h4]
+  rw [Int.mul_comm _ 12, mod157_mul12_sub_both]
+  have hlhs : 12 * ((12 * ((a : Int) - (b : Int))) % 157 - (c : Int)) % 157 =
+              (144 * (a : Int) - 144 * (b : Int) - 12 * (c : Int)) % 157 := by
     rw [mod157_mul12_sub_left]
-    congr 1
-    omega
-  have hrhs :
-      (12 * ((a : Int) - (12 * ((b : Int) - (c : Int))) % 157)) % 157 =
-      (12 * (a : Int) - 144 * (b : Int) + 144 * (c : Int)) % 157 := by
+    congr 1; omega
+  have hrhs : 12 * ((a : Int) - (12 * ((b : Int) - (c : Int))) % 157) % 157 =
+              (12 * (a : Int) - 144 * (b : Int) + 144 * (c : Int)) % 157 := by
     rw [mod157_mul12_sub_right]
-    congr 1
-    omega
-  rw [hlhs, hrhs, mod157_mul12_sub_both]
-  have hdiff :
-      12 * ((144 * (a : Int) - 144 * (b : Int) - 12 * (c : Int)) -
-            (12 * (a : Int) - 144 * (b : Int) + 144 * (c : Int))) =
-      132 * ((a : Int) - (c : Int)) + 157 * (10 * (a : Int) - 12 * (c : Int)) := by
-    omega
-  rw [hdiff, Int.add_mul_emod_self_left]
+    congr 1; omega
+  have hstep :
+      (12 * ((12 * ((a : Int) - (b : Int))) % 157 - (c : Int)) -
+       12 * ((a : Int) - (12 * ((b : Int) - (c : Int))) % 157)) % 157 =
+      (132 * ((a : Int) - (c : Int))) % 157 := by
+    rw [Int.sub_emod, hlhs, hrhs, ← Int.sub_emod]
+    have hlin : (144 * (a : Int) - 144 * (b : Int) - 12 * (c : Int)) -
+                (12 * (a : Int) - 144 * (b : Int) + 144 * (c : Int)) =
+                132 * ((a : Int) - (c : Int)) := by omega
+    rw [hlin]
+  rw [Int.mul_emod, hstep, ← Int.mul_emod]
+  have h1584 : (12 * (132 * ((a : Int) - (c : Int)))) % 157 = (14 * ((a : Int) - (c : Int))) % 157 := by
+    have heq : 12 * (132 * ((a : Int) - (c : Int))) =
+               14 * ((a : Int) - (c : Int)) + 157 * (10 * ((a : Int) - (c : Int))) := by omega
+    rw [heq, Int.add_mul_emod_self_left]
+  rw [h1584]
   constructor
   · intro h
-    have hmul : (131 * (132 * ((a : Int) - (c : Int)))) % 157 = 0 := by
+    have hmul : (146 * (14 * ((a : Int) - (c : Int)))) % 157 = 0 := by
       rw [Int.mul_emod, h, Int.mul_zero, Int.zero_emod]
-    have hid : 131 * (132 * ((a : Int) - (c : Int))) =
-               ((a : Int) - (c : Int)) + 157 * (110 * ((a : Int) - (c : Int))) := by
-      omega
-    rw [hid, Int.add_mul_emod_self_left] at hmul
+    have hinv : 146 * (14 * ((a : Int) - (c : Int))) =
+                ((a : Int) - (c : Int)) + 157 * (13 * ((a : Int) - (c : Int))) := by omega
+    rw [hinv, Int.add_mul_emod_self_left] at hmul
     exact hmul
   · intro h
     rw [Int.mul_emod, h, Int.mul_zero, Int.zero_emod]
