@@ -83,7 +83,16 @@ theorem orbit_encoding_roundtrip :
 theorem diffOpF157_scale_equivariant (g a b : Nat) :
     diffOpF157 12 (g * a) (g * b) =
       modP ((g : Int) * (diffOpF157 12 a b : Int)) := by
-    have hcast :
+  unfold diffOpF157 skewPart modP
+  have hP : (P : Int) = 157 := rfl
+  rw [hP]
+  have hx0 : 0 ≤ (12 * ((a : Int) - (b : Int))) % 157 :=
+    Int.emod_nonneg _ (by decide : (157 : Int) ≠ 0)
+  have hmul_mod :
+      ((g : Int) * ((12 * ((a : Int) - (b : Int))) % 157).toNat) % 157 =
+      ((g : Int) * (12 * ((a : Int) - (b : Int)))) % 157 := by
+    rw [Int.toNat_of_nonneg hx0, Int.mul_emod, Int.emod_emod, ← Int.mul_emod]
+  have hcast :
       (12 : Int) * (((g * a : Nat) : Int) - ((g * b : Nat) : Int)) =
       (g : Int) * (12 * ((a : Int) - (b : Int))) := by
     push_cast
@@ -92,16 +101,8 @@ theorem diffOpF157_scale_equivariant (g a b : Nat) :
         ← Int.mul_assoc 12 (g : Int) (b : Int),
         Int.mul_comm 12 (g : Int),
         Int.mul_assoc (g : Int) 12 (a : Int),
-        Int.mul_assoc (g : Int) 12 (b : Int),
-        ← Int.mul_sub]
-
-    push_cast
-    rw [Int.mul_sub, Int.mul_sub,
-        ← Int.mul_assoc 12 (g : Int) (a : Int),
-        ← Int.mul_assoc 12 (g : Int) (b : Int),
-        Int.mul_comm 12 (g : Int),
-        Int.mul_assoc (g : Int) 12 (a : Int),
         Int.mul_assoc (g : Int) 12 (b : Int)]
+    omega
   rw [hmul_mod, hcast]
 
 /-- Следствие II.2б (Инвариантность разностной магмы под действием группы `H₃`):
