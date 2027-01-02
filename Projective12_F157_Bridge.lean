@@ -300,7 +300,7 @@ inductive LratStep where
 
 abbrev ClauseDB := Array (Option Clause)
 
-def evalLit (assign : Nat → Bool) (l : Lit) : Bool :=
+def evalLit (assign : Nat → Bool) (l : Int) : Bool :=
   if l > 0 then assign l.toNat
   else if l < 0 then !(assign (-l).toNat)
   else false
@@ -314,19 +314,19 @@ def evalDB (assign : Nat → Bool) (db : ClauseDB) : Bool :=
     | none => true
     | some c => evalClause assign c
 
-def negLit (l : Lit) : Lit := -l
+def negLit (l : Int) : Int := -l
 
-def containsLit (xs : List Lit) (l : Lit) : Bool :=
+def containsLit (xs : List Int) (l : Int) : Bool :=
   xs.any (fun x => x == l)
 
 inductive UnitStatus where
   | satisfied
   | conflict
-  | unit (u : Lit)
+  | unit (u : Int)
   | notUnit
   deriving DecidableEq
 
-def checkClauseStatus (falsified : List Lit) : Clause → Option Lit → UnitStatus
+def checkClauseStatus (falsified : List Int) : Clause → Option Int → UnitStatus
   | [], none => .conflict
   | [], some u => .unit u
   | l :: ls, acc =>
@@ -343,7 +343,7 @@ def checkClauseStatus (falsified : List Lit) : Clause → Option Lit → UnitSta
         if u == l then checkClauseStatus falsified ls (some u)
         else .notUnit
 
-def runHints (db : ClauseDB) (falsified : List Lit) : List Nat → Bool
+def runHints (db : ClauseDB) (falsified : List Int) : List Nat → Bool
   | [] => false
   | hid :: rest =>
     match db.getD hid none with
@@ -399,36 +399,37 @@ def verifyProof (initDB : ClauseDB) : List LratStep → Bool
     | some db' => verifyProof db' rest
     | none => false
 
-def AllFalse (assign : Nat → Bool) (xs : List Lit) : Prop :=
+def AllFalse (assign : Nat → Bool) (xs : List Int) : Prop :=
   ∀ l ∈ xs, evalLit assign l = false
 
-theorem evalLit_neg_eq_true {assign : Nat → Bool} {l : Lit}
+theorem evalLit_neg_eq_true {assign : Nat → Bool} {l : Int}
     (hl : l ≠ 0)
     (h : evalLit assign l = false) :
     evalLit assign (negLit l) = true := by
   unfold evalLit negLit at *
   by_cases hpos : l > 0
-  · rw [if_pos hpos] at h
+  · rw [ite_eq_left hpos] at h
     have h1 : ¬ (-l > 0) := by omega
     have h2 : -l < 0 := by omega
     have h3 : (-(-l)).toNat = l.toNat := by
       have : -(-l) = l := Int.neg_neg l
       rw [this]
-    rw [if_neg h1, if_pos h2, h3, h]
+    rw [ite_eq_right h1, ite_eq_left h2, h3, h]
     rfl
   · have hneg : l < 0 := by omega
-    rw [if_neg hpos, if_pos hneg] at h
+    rw [ite_eq_right hpos, ite_eq_left hneg] at h
     have h1 : -l > 0 := by omega
-    rw [if_pos h1]
+    rw [ite_eq_left h1]
     cases hval : assign (-l).toNat <;> simp_all
 
-theorem containsLit_iff {xs : List Lit} {l : Lit} :
+theorem containsLit_iff {xs : List Int} {l : Int} :
     containsLit xs l = true ↔ l ∈ xs := by
   unfold containsLit
-  simp [List.any_eq_true, beq_iff_eq]
+  simp only [List.any_eq_true, beq_iff_eq]
+  exact ⟨fun ⟨x, hx, heq⟩ => heq ▸ hx, fun h => ⟨l, h, rfl⟩⟩
 
-theorem checkClauseStatus_unit_ne_zero {falsified : List Lit} :
-    ∀ (c : Clause) (acc : Option Lit) (u : Lit),
+theorem checkClauseStatus_unit_ne_zero {falsified : List Int} :
+    ∀ (c : Clause) (acc : Option Int) (u : Int),
       (∀ a, acc = some a → a ≠ 0) →
       checkClauseStatus falsified c acc = .unit u →
       u ≠ 0
@@ -461,14 +462,30 @@ theorem checkClauseStatus_unit_ne_zero {falsified : List Lit} :
             · exact checkClauseStatus_unit_ne_zero ls (some a) u hacc h
             · cases h
 
-theorem checkClauseStatus_conflict {assign : Nat → Bool} {falsified : List Lit}
+theorem checkClauseStatus_some_ne_conflict {falsified : List Int} :
+    ∀ (c : Clause) (a : Int),
+      checkClauseStatus falsified c (some a) ≠ .conflict
+  | [], a => by simp [checkClauseStatus]
+  | l :: ls, a => by
+    unfold checkClauseStatus
+    split
+    · intro h; cases h
+    · split
+      · intro h; cases h
+      · split
+        · exact checkClauseStatus_some_ne_conflict ls a
+        · dsimp
+          split
+          · exact checkClauseStatus_some_ne_conflict ls a
+          · intro h; cases h
+
+theorem checkClauseStatus_conflict {assign : Nat → Bool} {falsified : List Int}
     (hf : AllFalse assign falsified) :
-    ∀ (c : Clause) (acc : Option Lit),
-      checkClauseStatus falsified c acc = .conflict →
-      evalClause assign c = false ∧ (∀ u, acc = some u → evalLit assign u = false)
-  | [], none, _ => ⟨rfl, fun _ h => by cases h⟩
-  | [], some u, h => by simp [checkClauseStatus] at h
-  | l :: ls, acc, h => by
+    ∀ (c : Clause),
+      checkClauseStatus falsified c none = .conflict →
+      evalClause assign c = false
+  | [], _ => rfl
+  | l :: ls, h => by
     unfold checkClauseStatus at h
     split at h
     · cases h
@@ -477,9 +494,9 @@ theorem checkClauseStatus_conflict {assign : Nat → Bool} {falsified : List Lit
       · split at h
         · rename_i _ _ h_in
           have hl : evalLit assign l = false := hf l (containsLit_iff.mp h_in)
-          obtain ⟨h_ls, h_acc⟩ := checkClauseStatus_conflict hf ls acc h
-          refine ⟨?_, h_acc⟩
-          simp [evalClause, hl, h_ls]
-        · split at h <;> cases h
+          have h_ls : evalClause assign ls = false := checkClauseStatus_conflict hf ls h
+          simp only [evalClause, List.any_cons, hl, h_ls, Bool.false_or]
+        · dsimp at h
+          exact False.elim (checkClauseStatus_some_ne_conflict ls l h)
 
 end MagmaProjective.Lrat
