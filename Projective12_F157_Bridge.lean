@@ -495,7 +495,8 @@ theorem checkClauseStatus_conflict {assign : Nat → Bool} {falsified : List Int
         · rename_i _ _ h_in
           have hl : evalLit assign l = false := hf l (containsLit_iff.mp h_in)
           have h_ls : evalClause assign ls = false := checkClauseStatus_conflict hf ls h
-          simp only [evalClause, List.any_cons, hl, h_ls, Bool.false_or]
+          unfold evalClause at h_ls ⊢
+          simp only [List.any_cons, hl, h_ls, Bool.false_or]
         · dsimp at h
           exact False.elim (checkClauseStatus_some_ne_conflict ls l h)
 
