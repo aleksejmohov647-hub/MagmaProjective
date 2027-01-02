@@ -190,7 +190,8 @@ def IsValidNontrivialBaseLine (L : Fin 157 → Bool) : Prop :=
       acc + orbitHitCount L ⟨4 + 12 * b.val + k.val, by omega⟩) 0 = 3) ∧
   lineInter157 L (fun x => L (actH3 ⟨1, by decide⟩ x)) = 1 ∧
   (∀ j : Fin 52, orbitHitCount L j ≤ 2)
-/-! ==========================================================================
+
+  /-! ==========================================================================
     ЭТАП I (Задача I.1): Алгебраическая двойственность столбцов оси L_∞
     ========================================================================== -/
 
@@ -206,13 +207,10 @@ def axisColsSum (M : Orbit3Matrix12) (i : Fin 52) : Nat :=
   M.orbMat i ⟨0, by decide⟩ + M.orbMat i ⟨1, by decide⟩ +
   M.orbMat i ⟨2, by decide⟩ + M.orbMat i ⟨3, by decide⟩
 
-/-- Теорема I.1 (Ядро двойственности для 4 столбцов оси `L_∞`):
-    Из равенства `fixFix = 1`, суммы весов оси `12` и условия
-    пересечения строки `i` с осью `L_∞` следует бинарность левого
-    блока `52 × 4` (`M.orbMat i j ≤ 1`). -/
+/-- Теорема I.1 (Ядро двойственности для 4 столбцов оси `L_∞`, где `fixRow : Fin 52 → Nat`). -/
 theorem axis_cols_forced_of_equations (M : Orbit3Matrix12)
     (hff : M.fixFix = 1)
-    (hfr_bound : ∀ j : Fin 4, M.fixRow j ≤ 3)
+    (hfr_bound : ∀ j : Fin 52, M.fixRow j ≤ 3)
     (hfr_sum :
       M.fixRow ⟨0, by decide⟩ + M.fixRow ⟨1, by decide⟩ +
       M.fixRow ⟨2, by decide⟩ + M.fixRow ⟨3, by decide⟩ = 12)
@@ -223,7 +221,8 @@ theorem axis_cols_forced_of_equations (M : Orbit3Matrix12)
        M.fixRow ⟨1, by decide⟩ * M.orbMat i ⟨1, by decide⟩ +
        M.fixRow ⟨2, by decide⟩ * M.orbMat i ⟨2, by decide⟩ +
        M.fixRow ⟨3, by decide⟩ * M.orbMat i ⟨3, by decide⟩) = 3) :
-    (∀ j : Fin 4, M.fixRow j = 3) ∧
+    (M.fixRow ⟨0, by decide⟩ = 3 ∧ M.fixRow ⟨1, by decide⟩ = 3 ∧
+     M.fixRow ⟨2, by decide⟩ = 3 ∧ M.fixRow ⟨3, by decide⟩ = 3) ∧
     (∀ i : Fin 52,
       (M.fixCol i = 0 ∧ axisColsSum M i = 1) ∨
       (M.fixCol i = 1 ∧ axisColsSum M i = 0)) ∧
@@ -235,34 +234,33 @@ theorem axis_cols_forced_of_equations (M : Orbit3Matrix12)
     (hfr_bound ⟨0, by decide⟩) (hfr_bound ⟨1, by decide⟩)
     (hfr_bound ⟨2, by decide⟩) (hfr_bound ⟨3, by decide⟩)
     hfr_sum
-  have hfr_all : ∀ j : Fin 4, M.fixRow j = 3 := by
-    intro j
-    rcases j with ⟨val, isLt⟩
-    match val with
-    | 0 => exact h4.1
-    | 1 => exact h4.2.1
-    | 2 => exact h4.2.2.1
-    | 3 => exact h4.2.2.2
   have hrows : ∀ i : Fin 52,
       (M.fixCol i = 0 ∧ axisColsSum M i = 1) ∨
       (M.fixCol i = 1 ∧ axisColsSum M i = 0) := by
     intro i
     have hd := hdot_axis i
-    rw [hff, hfr_all ⟨0, by decide⟩, hfr_all ⟨1, by decide⟩,
-        hfr_all ⟨2, by decide⟩, hfr_all ⟨3, by decide⟩] at hd
+    rw [hff, h4.1, h4.2.1, h4.2.2.1, h4.2.2.2] at hd
     have hfc := hfc_bound i
     unfold axisColsSum
     omega
-  refine ⟨hfr_all, hrows, ?_⟩
+  refine ⟨h4, hrows, ?_⟩
   intro i j
   have hi := hrows i
   unfold axisColsSum at hi
   rcases j with ⟨val, isLt⟩
   match val with
-  | 0 => omega
-  | 1 => omega
-  | 2 => omega
-  | 3 => omega
+  | 0 =>
+    change M.orbMat i ⟨0, by decide⟩ ≤ 1
+    omega
+  | 1 =>
+    change M.orbMat i ⟨1, by decide⟩ ≤ 1
+    omega
+  | 2 =>
+    change M.orbMat i ⟨2, by decide⟩ ≤ 1
+    omega
+  | 3 =>
+    change M.orbMat i ⟨3, by decide⟩ ≤ 1
+    omega
 
 /-! ==========================================================================
     ЭТАП III–IV: Спецификация узкой SAT-модели и спектр кандидата L
@@ -290,16 +288,18 @@ def pencilOrbitIdx (b : Fin 4) (k : Fin 12) : Fin 52 :=
 def pencilBlockHitCount (L : Fin 157 → Bool) (b : Fin 4) : Nat :=
   Fin.foldl 12 (fun acc k => acc + orbitHitCount L (pencilOrbitIdx b k)) 0
 
-/-- Предикат допустимой нетривиальной базовой прямой `L` (Этап III.1,
+/-- Булева проверка допустимой нетривиальной базовой прямой `L` (Этап III.1,
     100% `Decidable` на чистом `Init` без `Fintype`). -/
-def IsValidNontrivialBaseLine (L : Fin 157 → Bool) : Prop :=
-  L ⟨0, by decide⟩ = false ∧
-  puncturedWeight157 L = 13 ∧
+def checkValidNontrivialBaseLine (L : Fin 157 → Bool) : Bool :=
+  (L ⟨0, by decide⟩ == false) &&
+  (puncturedWeight157 L == 13) &&
   (Fin.foldl 4 (fun acc k =>
-    acc + orbitHitCount L ⟨k.val, Nat.lt_trans k.isLt (by decide)⟩) 0 = 1) ∧
-  (∀ (b : Nat) (hb : b < 4), pencilBlockHitCount L ⟨b, hb⟩ = 3) ∧
-  lineInter157 L (fun x => L (actH3 ⟨1, by decide⟩ x)) = 1 ∧
-  (∀ (j : Nat) (hj : j < 52), orbitHitCount L ⟨j, hj⟩ ≤ 2)
+    acc + orbitHitCount L ⟨k.val, Nat.lt_trans k.isLt (by decide)⟩) 0 == 1) &&
+  ((List.range 4).all fun b =>
+    if hb : b < 4 then pencilBlockHitCount L ⟨b, hb⟩ == 3 else false) &&
+  (lineInter157 L (fun x => L (actH3 ⟨1, by decide⟩ x)) == 1) &&
+  ((List.range 52).all fun j =>
+    if hj : j < 52 then orbitHitCount L ⟨j, hj⟩ ≤ 2 else false)
 
 /-- Первый 13-элементный блок-кандидат из SAT-солвера CaDiCaL. -/
 def satCandidateList : List Nat :=
@@ -313,9 +313,9 @@ def satCandidateLine (x : Fin 157) : Bool :=
   satCandidateTable.getD x.val false
 
 /-- Верификация: `satCandidateLine` удовлетворяет всем аксиомам
-    узкой модели `IsValidNontrivialBaseLine`. -/
+    узкой модели `checkValidNontrivialBaseLine`. -/
 theorem satCandidateLine_is_valid :
-    IsValidNontrivialBaseLine satCandidateLine := by
+    checkValidNontrivialBaseLine satCandidateLine = true := by
   decide
 
 /-- Однократно вычисленный список всех 169 разностей `diffOpF157 12 a b`. -/
