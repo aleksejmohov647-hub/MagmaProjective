@@ -125,7 +125,13 @@ theorem orbit3_center_axis_forced (M : Orbit3Matrix12) (h : IsValidOrbit3Params 
     rw [Nat.mul_mod_right] at hmod
     contradiction
   · rw [h1'] at h1 h2
-    refine ⟨h1', by omega, by omega⟩
+    have hrow : sum52 M.fixRow = 12 := by omega
+    have h3col : 3 * sum52 M.fixCol = 3 * 4 := by
+      calc 3 * sum52 M.fixCol = (1 + 3 * sum52 M.fixCol) - 1 := by omega
+        _ = 13 - 1 := by rw [h2]
+        _ = 3 * 4 := rfl
+    have hcol : sum52 M.fixCol = 4 := Nat.eq_of_mul_eq_mul_left (by decide : 0 < 3) h3col
+    exact ⟨h1', hrow, hcol⟩
 
 /-- Теорема 1.2 (Бинарность и попарная дизъюнктность 4 орбит прямых пучка `∞`):
     Для любой орбиты прямых `i` с `M.fixCol i = 1`:
