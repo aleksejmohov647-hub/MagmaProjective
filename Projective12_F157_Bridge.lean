@@ -549,6 +549,10 @@ theorem test_rup_mirror_rejected :
     stepLrat testMirrorDB (.add 2 cm2 h01) = none := by
   decide
 
+-- ============================================================================
+-- БЛОК LRAT-ЗВУКОСТИ (ШАГ А): Извлечение клауз базы и распространение юнитов
+-- ============================================================================
+
 theorem evalDB_get_some {assign : Nat → Bool} {db : ClauseDB} {hid : Nat} {hc : Clause}
     (hdb : evalDB assign db = true)
     (hslot : db.getD hid none = some hc) :
@@ -556,11 +560,11 @@ theorem evalDB_get_some {assign : Nat → Bool} {db : ClauseDB} {hid : Nat} {hc 
   unfold evalDB at hdb
   rw [Array.all_eq_true] at hdb
   by_cases h_lt : hid < db.size
-  · rw [Array.getD, dif_pos h_lt] at hslot
-    have h_all := hdb ⟨hid, h_lt⟩
+  · rw [Array.getD, dite_eq_left h_lt] at hslot
+    have h_all := hdb hid h_lt
     rw [hslot] at h_all
     exact h_all
-  · rw [Array.getD, dif_neg h_lt] at hslot
+  · rw [Array.getD, dite_eq_right h_lt] at hslot
     cases hslot
 
 theorem checkClauseStatus_unit {assign : Nat → Bool} {falsified : List Int}
@@ -575,7 +579,9 @@ theorem checkClauseStatus_unit {assign : Nat → Bool} {falsified : List Int}
     simp only [checkClauseStatus, UnitStatus.unit.injEq] at h
     subst u
     rcases h_or with hc | ⟨a', ha', ht⟩
-    · simp [evalClause] at hc
+    · unfold evalClause at hc
+      rw [List.any_nil] at hc
+      cases hc
     · cases ha'; exact ht
   | l :: ls, acc, u, h, h_or, h_acc_false => by
     unfold checkClauseStatus at h
@@ -607,7 +613,7 @@ theorem checkClauseStatus_unit {assign : Nat → Bool} {falsified : List Int}
             refine checkClauseStatus_unit hf ls (some l) u h h_or' ?_
             intro a ha hne
             cases ha
-            exact absurd rfl hne
+            exact False.elim (hne rfl)
           | some a =>
             dsimp at h
             split at h
@@ -658,5 +664,9 @@ theorem runHints_unsat {assign : Nat → Bool} {db : ClauseDB}
         exact runHints_unsat hdb rest (negLit u :: falsified) hf' h
       · cases h
 
-end MagmaProjective.Lrat
+-- ============================================================================
+-- КОНЕЦ БЛОКА LRAT-ЗВУКОСТИ (ШАГ А)
+-- ============================================================================
 
+end MagmaProjective.Lrat
+ 
