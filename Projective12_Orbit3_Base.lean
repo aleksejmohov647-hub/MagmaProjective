@@ -121,7 +121,9 @@ theorem orbit3_center_axis_forced (M : Orbit3Matrix12) (h : IsValidOrbit3Params 
     have := M.h_fixFix; omega
   rcases hff_cases with h0 | h1'
   · rw [h0, Nat.zero_add] at h2
-    omega
+    have hmod : (3 * sum52 M.fixCol) % 3 = 13 % 3 := congrArg (· % 3) h2
+    rw [Nat.mul_mod_right] at hmod
+    contradiction
   · rw [h1'] at h1 h2
     refine ⟨h1', by omega, by omega⟩
 
