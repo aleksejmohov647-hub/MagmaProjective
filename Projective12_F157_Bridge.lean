@@ -288,8 +288,7 @@ def pencilOrbitIdx (b : Fin 4) (k : Fin 12) : Fin 52 :=
 def pencilBlockHitCount (L : Fin 157 → Bool) (b : Fin 4) : Nat :=
   Fin.foldl 12 (fun acc k => acc + orbitHitCount L (pencilOrbitIdx b k)) 0
 
-/-- Булева проверка допустимой нетривиальной базовой прямой `L` (Этап III.1,
-    100% `Decidable` на чистом `Init` без `Fintype`). -/
+/-- Булева проверка допустимой нетривиальной базовой прямой `L` (Этап III.1). -/
 def checkValidNontrivialBaseLine (L : Fin 157 → Bool) : Bool :=
   (L ⟨0, by decide⟩ == false) &&
   (puncturedWeight157 L == 13) &&
@@ -339,5 +338,14 @@ theorem satCandidate_diff_spectrum :
     diffMultiplicity satCandidateList 145 = 9 ∧
     diffNonzeroCoverage satCandidateList = 50 := by
   decide
+
+/-! ==========================================================================
+    ДИАГНОСТИКА ВЕРИФИКАЦИИ (УДАЛИТЬ ПОСЛЕ ЗЕЛЁНОГО БИЛДА)
+    ========================================================================== -/
+
+#eval IO.println s!"TEST_SAT_CAND: valid={checkValidNontrivialBaseLine satCandidateLine}, mult145={diffMultiplicity satCandidateList 145}, cov={diffNonzeroCoverage satCandidateList}"
+#print axioms axis_cols_forced_of_equations
+#print axioms satCandidateLine_is_valid
+#print axioms satCandidate_diff_spectrum
 
 end MagmaProjective.Order12
