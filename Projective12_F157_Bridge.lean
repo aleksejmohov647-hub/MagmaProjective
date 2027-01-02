@@ -852,3 +852,65 @@ theorem test_rup_valid_unsat :
 -- ============================================================================
 -- КОНЕЦ ИСПРАВЛЕНИЯ
 -- ============================================================================
+-- ============================================================================
+-- БЛОК ЭТАПА IV (Задачи IV.1–IV.2): Магматический фильтр и полюсная бифуркация
+-- ============================================================================
+
+namespace MagmaProjective.Order12
+
+open Projective157
+
+/-- Дефект ассоциативности разностной магмы `diffOpF157 12` на тройке `(a, b, c)`:
+    равен `0`, если `(a ⊖₁₂ b) ⊖₁₂ c = a ⊖₁₂ (b ⊖₁₂ c)`, и ненулевому вычету иначе. -/
+def assocDefect12 (a b c : Nat) : Nat :=
+  let lhs := diffOpF157 12 (diffOpF157 12 a b) c
+  let rhs := diffOpF157 12 a (diffOpF157 12 b c)
+  diffOpF157 12 lhs rhs
+
+/-- Число троек `(a, b, c) ∈ L³` с ненулевым дефектом ассоциатора `assocDefect12`. -/
+def assocDefectCount (L : List Nat) : Nat :=
+  L.foldl (fun acc1 a =>
+    acc1 + L.foldl (fun acc2 b =>
+      acc2 + L.countP (fun c => assocDefect12 a b c != 0)) 0) 0
+
+/-- Критерий разностной полноты (Задача IV.1): для 13-элементной базовой прямой `L`
+    каждый ненулевой вычет `r ∈ {1..156}` должен представляться в виде `a ⊖₁₂ b`
+    ровно 1 раз (`13 * 12 = 156`, эквивалент единичного пересечения орбит). -/
+def isDifferenceRegular12 (L : List Nat) : Bool :=
+  (L.length == 13) &&
+  ((List.range 156).all fun i => diffMultiplicity L (i + 1) == 1)
+
+/-- Сдвиг списка точек `L` элементом `g ∈ {1, 12, 144}` подгруппы `H₃`. -/
+def scaleList157 (g : Nat) (L : List Nat) : List Nat :=
+  L.map fun x => mul g x
+
+/-- Асимметрия полюсов `p_L = 12` и `p_R = 144` (Задача IV.2):
+    пара кратностей попадания разностей `a ⊖₁₂ b` в левый полюс `12` и правый полюс `144`. -/
+def poleBifurcationProfile (L : List Nat) : Nat × Nat :=
+  (diffMultiplicity L 12, diffMultiplicity L 144)
+
+/-- Теорема IV.1 (Отсев `satCandidateList` по разностной регулярности и дефекту ассоциатора):
+    первый SAT-кандидат не является разностно-регулярным (`isDifferenceRegular12 = false`)
+    и имеет фиксированный ненулевой счётчик дефектов ассоциатора. -/
+theorem satCandidate_fails_magma_filter :
+    isDifferenceRegular12 satCandidateList = false ∧
+    assocDefectCount satCandidateList = 2028 := by
+  decide
+
+/-- Теорема IV.2 (Полюсная бифуркация на `satCandidateList` и его `H₃`-орбите):
+    профиль `(mult(12), mult(144))` асимметричен и циклически переставляется
+    под действием `x ↦ 12x` и `x ↦ 144x` согласно эквивариантности `H₃`. -/
+theorem satCandidate_pole_bifurcation :
+    poleBifurcationProfile satCandidateList = (0, 1) ∧
+    poleBifurcationProfile (scaleList157 12 satCandidateList) = (9, 0) ∧
+    poleBifurcationProfile (scaleList157 144 satCandidateList) = (1, 9) := by
+  decide
+
+#eval! IO.println s!"TEST_STAGE4_REGULAR: {isDifferenceRegular12 satCandidateList}"
+#eval! IO.println s!"TEST_STAGE4_ASSOC_DEFECTS: {assocDefectCount satCandidateList}"
+#eval! IO.println s!"TEST_STAGE4_POLES_H3: [{poleBifurcationProfile satCandidateList}, {poleBifurcationProfile (scaleList157 12 satCandidateList)}, {poleBifurcationProfile (scaleList157 144 satCandidateList)}]"
+
+
+-- ============================================================================
+-- КОНЕЦ БЛОКА ЭТАПА IV
+-- ============================================================================
