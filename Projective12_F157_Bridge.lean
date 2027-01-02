@@ -191,7 +191,7 @@ def IsValidNontrivialBaseLine (L : Fin 157 → Bool) : Prop :=
   lineInter157 L (fun x => L (actH3 ⟨1, by decide⟩ x)) = 1 ∧
   (∀ j : Fin 52, orbitHitCount L j ≤ 2)
 
-  /-! ==========================================================================
+/-! ==========================================================================
     ЭТАП I (Задача I.1): Алгебраическая двойственность столбцов оси L_∞
     ========================================================================== -/
 
@@ -207,7 +207,7 @@ def axisColsSum (M : Orbit3Matrix12) (i : Fin 52) : Nat :=
   M.orbMat i ⟨0, by decide⟩ + M.orbMat i ⟨1, by decide⟩ +
   M.orbMat i ⟨2, by decide⟩ + M.orbMat i ⟨3, by decide⟩
 
-/-- Теорема I.1 (Ядро двойственности для 4 столбцов оси `L_∞`, где `fixRow : Fin 52 → Nat`). -/
+/-- Теорема I.1 (Ядро двойственности для 4 столбцов оси `L_∞`). -/
 theorem axis_cols_forced_of_equations (M : Orbit3Matrix12)
     (hff : M.fixFix = 1)
     (hfr_bound : ∀ j : Fin 52, M.fixRow j ≤ 3)
@@ -249,18 +249,10 @@ theorem axis_cols_forced_of_equations (M : Orbit3Matrix12)
   unfold axisColsSum at hi
   rcases j with ⟨val, isLt⟩
   match val with
-  | 0 =>
-    change M.orbMat i ⟨0, by decide⟩ ≤ 1
-    omega
-  | 1 =>
-    change M.orbMat i ⟨1, by decide⟩ ≤ 1
-    omega
-  | 2 =>
-    change M.orbMat i ⟨2, by decide⟩ ≤ 1
-    omega
-  | 3 =>
-    change M.orbMat i ⟨3, by decide⟩ ≤ 1
-    omega
+  | 0 => change M.orbMat i ⟨0, by decide⟩ ≤ 1; omega
+  | 1 => change M.orbMat i ⟨1, by decide⟩ ≤ 1; omega
+  | 2 => change M.orbMat i ⟨2, by decide⟩ ≤ 1; omega
+  | 3 => change M.orbMat i ⟨3, by decide⟩ ≤ 1; omega
 
 /-! ==========================================================================
     ЭТАП III–IV: Спецификация узкой SAT-модели и спектр кандидата L
@@ -311,8 +303,7 @@ def satCandidateTable : List Bool :=
 def satCandidateLine (x : Fin 157) : Bool :=
   satCandidateTable.getD x.val false
 
-/-- Верификация: `satCandidateLine` удовлетворяет всем аксиомам
-    узкой модели `checkValidNontrivialBaseLine`. -/
+/-- Верификация: `satCandidateLine` удовлетворяет аксиомам узкой модели. -/
 theorem satCandidateLine_is_valid :
     checkValidNontrivialBaseLine satCandidateLine = true := by
   decide
@@ -325,27 +316,16 @@ def allDiffs12 (L : List Nat) : List Nat :=
 def diffMultiplicity (L : List Nat) (target : Nat) : Nat :=
   (allDiffs12 L).countP (fun d => d == target)
 
-/-- Число различных ненулевых вычетов, покрываемых разностями `a ⊖₁₂ b`
-    при `a, b ∈ L`. -/
+/-- Число различных ненулевых вычетов, покрываемых разностями `a ⊖₁₂ b`. -/
 def diffNonzeroCoverage (L : List Nat) : Nat :=
   let ds := allDiffs12 L
   (List.range 156).countP fun i => ds.contains (i + 1)
 
 /-- Вырожденность интервала `149..156` в разностной магме `diffOpF157 12`:
-    1) Полюс `145` (`a - b ≡ -1 mod 157`) встречается 9 раз.
-    2) Из 156 ненулевых вычетов разностями покрываются только 50. -/
+    полюс `145` встречается 9 раз, покрывается только 50 из 156 вычетов. -/
 theorem satCandidate_diff_spectrum :
     diffMultiplicity satCandidateList 145 = 9 ∧
     diffNonzeroCoverage satCandidateList = 50 := by
   decide
-
-/-! ==========================================================================
-    ДИАГНОСТИКА ВЕРИФИКАЦИИ (УДАЛИТЬ ПОСЛЕ ЗЕЛЁНОГО БИЛДА)
-    ========================================================================== -/
-
-#eval IO.println s!"TEST_SAT_CAND: valid={checkValidNontrivialBaseLine satCandidateLine}, mult145={diffMultiplicity satCandidateList 145}, cov={diffNonzeroCoverage satCandidateList}"
-#print axioms axis_cols_forced_of_equations
-#print axioms satCandidateLine_is_valid
-#print axioms satCandidate_diff_spectrum
 
 end MagmaProjective.Order12
