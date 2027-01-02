@@ -282,3 +282,71 @@ theorem satCandidate_diff_spectrum :
   decide
 
  
+name: Verify
+on: [push, pull_request, workflow_dispatch]
+
+jobs:
+  lean:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cache elan
+        uses: actions/cache@v4
+        with:
+          path: ~/.elan
+          key: elan-${{ hashFiles('lean-toolchain') }}
+
+      - name: Install elan
+        run: |
+          if [ ! -x "$HOME/.elan/bin/lake" ]; then
+            curl https://lean-lang.org -sSf | sh -s -- -y
+          fi
+          echo "$HOME/.elan/bin" >> $GITHUB_PATH
+
+      - name: Cache lake build
+        uses: actions/cache@v4
+        with:
+          path: .lake/build
+          key: lake-${{ hashFiles('lean-toolchain', 'lakefile.toml', '**/*.lean') }}
+          restore-keys: |
+            lake-
+
+      - name: Generate BuildAll
+        run: |
+          python3 - <<'EOF'
+          import pathlib, re
+          files = sorted(p for p in pathlib.Path('.').rglob('*.lean') if p.name != 'BuildAll.lean' and '.lake' not in p.parts)
+          lines = []
+          for p in files:
+              name = p.with_suffix('').as_posix().replace('/', '.')
+              if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_.']*", name):
+                  print(f"::error::Filename is not a valid Lean module name: {p}")
+                  raise SystemExit(1)
+              lines.append(f"import {name}")
+          pathlib.Path('BuildAll.lean').write_text('\n'.join(lines) + '\n')
+          print(f"BuildAll.lean: {len(lines)} imports")
+          EOF
+
+      - name: Build all modules
+        run: lake build BuildAll
+
+      - name: Zero sorry and zero axiom check
+        run: |
+          python3 - <<'EOF'
+          import pathlib, re
+          bad = []
+          for p in sorted(pathlib.Path('.').rglob('*.lean')):
+              if '.lake' in p.parts or p.name == 'BuildAll.lean':
+                  continue
+              for lineno, line in enumerate(p.read_text(encoding='utf-8').splitlines(), 1):
+                  code = line.split('--', 1)[0]
+                  if re.search(r'\b(sorry|admit)\b', code) or re.match(r'^\s*(private\s+|protected\s+)?axiom\b', code):
+                      bad.append(f"{p}:{lineno}: {line.strip()}")
+          if bad:
+              print("::error::Forbidden keyword (sorry/admit/axiom) found:")
+              for item in bad:
+                  print(item)
+              raise SystemExit(1)
+          print("zero sorry, zero axiom")
+          EOF
