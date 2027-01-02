@@ -47,10 +47,22 @@ jobs:
       - name: Build all modules
         run: lake build BuildAll
 
-      - name: Zero sorry check
+      - name: Zero sorry and zero axiom check
         run: |
-          if grep -rnE '\bsorry\b|\badmit\b' --include='*.lean' --exclude-dir=.lake .; then
-            echo "::error::sorry found in verified files"
-            exit 1
-          fi
-          echo "zero sorry"
+          python3 - <<'EOF'
+          import pathlib, re
+          bad = []
+          for p in sorted(pathlib.Path('.').rglob('*.lean')):
+              if '.lake' in p.parts or p.name == 'BuildAll.lean':
+                  continue
+              for lineno, line in enumerate(p.read_text(encoding='utf-8').splitlines(), 1):
+                  code = line.split('--', 1)[0]
+                  if re.search(r'\b(sorry|admit)\b', code) or re.match(r'^\s*(private\s+|protected\s+)?axiom\b', code):
+                      bad.append(f"{p}:{lineno}: {line.strip()}")
+          if bad:
+              print("::error::Forbidden keyword (sorry/admit/axiom) found:")
+              for item in bad:
+                  print(item)
+              raise SystemExit(1)
+          print("zero sorry, zero axiom")
+          EOF
