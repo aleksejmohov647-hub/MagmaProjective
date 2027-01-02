@@ -207,6 +207,7 @@ private theorem powModN_mod_self (q base k : Nat) :
   cases k <;> exact Nat.mod_mod _ _
 
 private theorem powModN_add (q base a b : Nat) :
+private theorem powModN_add (q base a b : Nat) :
     powModN q base (a + b) = (powModN q base a * powModN q base b) % shellSize q := by
   induction b with
   | zero =>
@@ -219,7 +220,7 @@ private theorem powModN_add (q base a b : Nat) :
     rw [ih, Nat.mul_mod ((powModN q base a * powModN q base m) % shellSize q) base,
         Nat.mod_mod, ← Nat.mul_mod, Nat.mul_assoc,
         Nat.mul_mod (powModN q base a) (powModN q base m * base),
-        powModN_mod_self, ← Nat.mul_mod]
+        powModN_mod_self]
 
 private theorem powModN_mul (q base a b : Nat) :
     powModN q base (a * b) = powModN q (powModN q base a) b := by
