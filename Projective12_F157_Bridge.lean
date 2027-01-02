@@ -549,6 +549,12 @@ theorem test_rup_mirror_rejected :
     stepLrat testMirrorDB (.add 2 cm2 h01) = none := by
   decide
 
+На скриншоте 3 видна единственная ошибка на строке 577:4 — h имеет тип a = u, а цель была u = a (exact h.symm). Вся остальная часть файла (включая checkClauseStatus_unit и runHints_unsat) скомпилировалась полностью чисто.
+
+Где заменить:
+
+В файле Projective12_F157_Bridge.lean удалить блок от -- ============================================================================ перед theorem evalDB_get_some до самой последней строки end MagmaProjective.Lrat и вставить этот блок целиком:
+lean
 -- ============================================================================
 -- БЛОК LRAT-ЗВУКОСТИ (ШАГ А): Извлечение клауз базы и распространение юнитов
 -- ============================================================================
@@ -574,7 +580,7 @@ theorem checkClauseStatus_unit_acc_eq {falsified : List Int} :
       u = a
   | [], a, u, h => by
     simp only [checkClauseStatus, UnitStatus.unit.injEq] at h
-    exact h
+    exact h.symm
   | l :: ls, a, u, h => by
     unfold checkClauseStatus at h
     split at h
@@ -692,3 +698,5 @@ theorem runHints_unsat {assign : Nat → Bool} {db : ClauseDB}
 -- ============================================================================
 
 end MagmaProjective.Lrat
+Используйте код с осторожностью.
+Заменяйте блок в конце Projective12_F157_Bridge.lean — после зелёного CI Verify сразу выдам финальный ШАГ Б (stepLrat_preserves_eval и verifyProof_sound).
