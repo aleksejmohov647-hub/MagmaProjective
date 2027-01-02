@@ -245,6 +245,91 @@ theorem unified_projective_magma_clifford_bridge :
                   (opSuperposition_chevalley_polarization u v i j).2.1⟩,
       opSuperposition_cartan_and_trans u v w⟩⟩
 
-end MagmaProjective
 -- === [MAGMA-CLIFFORD UNIFIED BRIDGE END] ===
 ------------------------------------------------------------------------------
+/-! ==========================================================================
+    IV. ПОГРУЖЕНИЕ ПРОЕКТИВНЫХ ПЛОСКОСТЕЙ PG(2, q) И ВЫХОД `F_q` ИЗ `so(N(q))`
+    ========================================================================== -/
+
+/-- Аксиоматика конечной проективной плоскости порядка `q` на оболочке `N(q) = q² + q + 1`. -/
+structure ProjectivePlaneShell (q : Nat) where
+  hq : 2 ≤ q
+  inc : Fin (shellSize q) → Fin (shellSize q) → Bool
+  line_weight : ∀ l : Fin (shellSize q),
+    Fin.foldl (shellSize q) (fun acc p => acc + if inc l p then 1 else 0) 0 = q + 1
+  point_degree : ∀ p : Fin (shellSize q),
+    Fin.foldl (shellSize q) (fun acc l => acc + if inc l p then 1 else 0) 0 = q + 1
+  two_points_unique_line : ∀ p₁ p₂ : Fin (shellSize q), p₁ ≠ p₂ →
+    ∃! l : Fin (shellSize q), inc l p₁ = true ∧ inc l p₂ = true
+  two_lines_unique_point : ∀ l₁ l₂ : Fin (shellSize q), l₁ ≠ l₂ →
+    ∃! p : Fin (shellSize q), inc l₁ p = true ∧ inc l₂ p = true
+
+/-- Вычислимый поиск прямой через `Fin.foldl` (без `Classical.choose` и аксиомы выбора). -/
+def findLineOfPoints {q : Nat} (Π : ProjectivePlaneShell q)
+    (p₁ p₂ : Fin (shellSize q)) : Fin (shellSize q) :=
+  Fin.foldl (shellSize q)
+    (fun acc l => if Π.inc l p₁ && Π.inc l p₂ then l else acc)
+    ⟨0, shellSize_pos q⟩
+
+/-- Конструктивная проективная магма секущих `secantMagma Π p₁ p₂`:
+    для `p₁ ≠ p₂` вычислимо находит соединяющую прямую,
+    а на диагонали `p₁ = p₂` замыкается разностной квазигруппой `diffOpShell q`. -/
+def secantMagma {q : Nat} (Π : ProjectivePlaneShell q)
+    (p₁ p₂ : Fin (shellSize q)) : Fin (shellSize q) :=
+  if p₁ = p₂ then
+    ⟨diffOpShell q p₁.val p₂.val, Nat.mod_lt _ (shellSize_pos q)⟩
+  else
+    findLineOfPoints Π p₁ p₂
+
+/-- Теорема корректности конструктивного поиска прямой `findLineOfPoints`. -/
+theorem findLineOfPoints_spec {q : Nat} (Π : ProjectivePlaneShell q)
+    (p₁ p₂ : Fin (shellSize q)) (hne : p₁ ≠ p₂) :
+    Π.inc (findLineOfPoints Π p₁ p₂) p₁ = true ∧
+    Π.inc (findLineOfPoints Π p₁ p₂) p₂ = true := by
+  obtain ⟨l₀, ⟨hl1, hl2⟩, huniq⟩ := Π.two_points_unique_line p₁ p₂ hne
+  have hfold : ∀ (n : Nat) (hn : n ≤ shellSize q),
+      Fin.foldl n (fun acc (l : Fin n) =>
+        let l' : Fin (shellSize q) := ⟨l.val, Nat.lt_of_lt_of_le l.isLt hn⟩
+        if Π.inc l' p₁ && Π.inc l' p₂ then l' else acc) ⟨0, shellSize_pos q⟩ =
+      if l₀.val < n then l₀ else ⟨0, shellSize_pos q⟩ := by
+    intro n; induction n with
+    | zero => intro _; rfl
+    | succ d ih =>
+      intro hn; rw [Fin.foldl_succ_last]; dsimp only [Fin.val_castSucc, Fin.val_last]
+      rw [ih (Nat.le_of_succ_le hn)]
+      let ld : Fin (shellSize q) := ⟨d, hn⟩
+      by_cases hld : Π.inc ld p₁ && Π.inc ld p₂ = true
+      · rw [ite_eq_left hld]
+        have hinc := Bool.and_eq_true_iff.mp hld
+        have heq : ld = l₀ := huniq ld hinc
+        have hd_eq : l₀.val = d := (congrArg Fin.val heq).symm
+        rw [ite_eq_left (by omega : l₀.val < d + 1), heq]
+      · rw [ite_eq_right hld]
+        by_cases hlt : l₀.val < d
+        · rw [ite_eq_left hlt, ite_eq_left (by omega : l₀.val < d + 1)]
+        · rw [ite_eq_right hlt, ite_eq_right]
+          intro hlt1
+          have hd_eq : l₀.val = d := by omega
+          have heq : ld = l₀ := Fin.ext hd_eq.symm
+          apply hld; rw [heq]; exact Bool.and_eq_true_iff.mpr ⟨hl1, hl2⟩
+  have hres := hfold (shellSize q) (Nat.le_refl _)
+  rw [ite_eq_left l₀.isLt] at hres
+  change Fin.foldl (shellSize q) (fun acc l => if Π.inc l p₁ && Π.inc l p₂ then l else acc)
+    ⟨0, shellSize_pos q⟩ = l₀ at hres
+  rw [hres]; exact ⟨hl1, hl2⟩
+
+/-- Симметрический дефект оператора `M : OpMat m` и предикат `IsOpSkew` (`∈ so(m)`). -/
+def opSymDefect {m : Nat} (M : OpMat m) : OpMat m := fun i j => M i j + M j i
+def IsOpSkew {m : Nat} (M : OpMat m) : Prop := ∀ i j : Fin m, M j i = - M i j
+
+/-- **Теорема 2.1 (Разрушение кососимметричности на операторе Фробениуса `F_q`):**
+    Оператор Фробениуса `F_q` имеет неподвижную точку `(F_q)_{0,0} = 1`, поэтому ни `F_q`,
+    ни его симметрический дефект `SymDef(F_q)` не лежат в `so(N(q))`. -/
+theorem frobenius_escapes_so_for_all_q (q : Nat) :
+    ¬ IsOpSkew (frobeniusPermMat q) ∧
+    opSymDefect (frobeniusPermMat q) ⟨0, shellSize_pos q⟩ ⟨0, shellSize_pos q⟩ = 2 := by
+  have h00 : frobeniusPermMat q ⟨0, shellSize_pos q⟩ ⟨0, shellSize_pos q⟩ = 1 :=
+    (singer_frobenius_structure q).1
+  refine ⟨fun hskew => ?_, ?_⟩
+  · have h := hskew ⟨0, shellSize_pos q⟩ ⟨0, shellSize_pos q⟩; rw [h00] at h; omega
+  · dsimp only [opSymDefect]; rw [h00]; decide
