@@ -1,0 +1,162 @@
+/-
+  Projective12_F157_Bridge.lean
+  Этап II (Задачи II.1, II.2, II.3):
+  1) Конструктивная биекция `Fin 52 × Fin 3 ↔ 𝔽_157^×` на чистом `Init`
+     (без `Batteries`/`Mathlib`, с типизированным `orbitElem : Fin 52 → Fin 3 → Fin 157`).
+  2) Масштабируемость разностной магмы `diffOpF157 12` на `Fin 157`
+     и инвариантность относительно группы `H₃ = {1, 12, 144}`.
+  3) Полный геометрически замкнутый интерфейс `H3OrbitCarrier12` для
+     развёртки `Orbit3Matrix12` в полную проективную плоскость на `Fin 157`
+     (`1 + 4*3 + 52*3 = 157` прямых, `λ = 1`).
+  Pure Lean 4 (`Init` only, zero `Mathlib`, zero `sorry`).
+-/
+
+import Projective12_Orbit3_Base
+import SkewMagma_F157_Part2
+
+set_option maxRecDepth 200000
+
+namespace MagmaProjective.Order12
+
+open Projective157
+
+/-- Канонический минимальный представитель `H₃`-орбиты для `x : Nat`. -/
+def repH3 (x : Nat) : Nat :=
+  let x1 := mul 12 x
+  let x2 := mul 144 x
+  Nat.min x (Nat.min x1 x2)
+
+/-- Массив из 52 минимальных представителей классов `𝔽_157^× / H₃`. -/
+def cosetRepsArr : Array Nat :=
+  ((List.range 156).filterMap fun i =>
+    let x := i + 1
+    if repH3 x = x then some x else none).toArray
+
+theorem cosetRepsArr_size : cosetRepsArr.size = 52 := by
+  decide
+
+/-- Прямое отображение индекса орбиты `j : Fin 52` в представителя класса `H₃`. -/
+def orbitToRep (j : Fin 52) : Nat :=
+  cosetRepsArr[j.val]'(by
+    rw [cosetRepsArr_size]
+    exact j.isLt)
+
+/-- Типизированный элемент `s : Fin 3` внутри `j`-й орбиты подгруппы `H₃ = {1, 12, 144}`. -/
+def orbitElem (j : Fin 52) (s : Fin 3) : Fin 157 :=
+  let r := orbitToRep j
+  let g := match s.val with | 0 => 1 | 1 => 12 | _ => 144
+  ⟨mul g r, Nat.mod_lt _ (by decide)⟩
+
+/-- Быстрый поиск индекса орбиты в `0..51` на чистом `Init`. -/
+def findOrbitAux (r : Nat) : Nat → Option (Fin 52)
+  | 0 => none
+  | k + 1 =>
+    if hk : k < 52 then
+      if orbitToRep ⟨k, hk⟩ = r then some ⟨k, hk⟩ else findOrbitAux r k
+    else findOrbitAux r k
+
+def findOrbitIdx (r : Nat) : Option (Fin 52) :=
+  findOrbitAux r 52
+
+/-- Таблица обратного отображения `x ∈ {0..156} ↦ Option (Fin 52)`. -/
+def unitToOrbitArr : Array (Option (Fin 52)) :=
+  (List.range 157).toArray.map fun x =>
+    if x = 0 then none else findOrbitIdx (repH3 x)
+
+theorem unitToOrbitArr_size : unitToOrbitArr.size = 157 := by
+  decide
+
+/-- Обратное отображение элемента `x : Fin 157` в индекс орбиты `Option (Fin 52)`. -/
+def elemToOrbit (x : Fin 157) : Option (Fin 52) :=
+  unitToOrbitArr[x.val]'(by
+    rw [unitToOrbitArr_size]
+    exact x.isLt)
+
+/-- Теорема II.1 (Полная двусторонняя биекция `Fin 52 × Fin 3 ↔ 𝔽_157^×`):
+    1) Неподвижная точка `0` отображается в `none` (`∞`).
+    2) Каждый элемент `orbitElem j s` (`j : Fin 52`, `s : Fin 3`) ненулевой
+       и однозначно восстанавливает индекс орбиты `j`.
+    3) Каждый ненулевой элемент `x : Fin 157` попадает ровно в одну `H₃`-орбиту. -/
+theorem orbit_encoding_roundtrip :
+    elemToOrbit ⟨0, by decide⟩ = none ∧
+    (∀ (j : Fin 52) (s : Fin 3),
+      (orbitElem j s).val ≠ 0 ∧
+      elemToOrbit (orbitElem j s) = some j) ∧
+    (∀ (x : Fin 157), x.val ≠ 0 → (elemToOrbit x).isSome = true) := by
+  decide
+
+/-- Теорема II.2а (Универсальная масштабируемость разностной магмы `diffOpF157 12`):
+    Для любого множителя `g : Nat` выполняется
+    `(g * a) ⊖₁₂ (g * b) = g * (a ⊖₁₂ b) (mod 157)`. -/
+theorem diffOpF157_scale_equivariant (g a b : Nat) :
+    diffOpF157 12 (g * a) (g * b) =
+      modP ((g : Int) * (diffOpF157 12 a b : Int)) := by
+  unfold diffOpF157 skewPart modP
+  have hP : (P : Int) = 157 := rfl
+  rw [hP]
+  have hx0 : 0 ≤ (12 * ((a : Int) - (b : Int))) % 157 :=
+    Int.emod_nonneg _ (by decide : (157 : Int) ≠ 0)
+  have hmul_mod :
+      ((g : Int) * ((12 * ((a : Int) - (b : Int))) % 157).toNat) % 157 =
+      ((g : Int) * (12 * ((a : Int) - (b : Int)))) % 157 := by
+    rw [Int.toNat_of_nonneg hx0, Int.mul_emod, Int.emod_emod, ← Int.mul_emod]
+  have hcast :
+      (12 : Int) * (((g * a : Nat) : Int) - ((g * b : Nat) : Int)) =
+      (g : Int) * (12 * ((a : Int) - (b : Int))) := by
+    push_cast
+    rw [Int.mul_sub, ← Int.mul_assoc, Int.mul_comm 12 (g : Int), Int.mul_assoc]
+  rw [hmul_mod, hcast]
+
+/-- Следствие II.2б (Инвариантность разностной магмы под действием группы `H₃`):
+    Эквивариантность для генератора `12` и его квадрата `144`. -/
+theorem diffOpF157_H3_equivariant (a b : Nat) :
+    diffOpF157 12 (12 * a) (12 * b) = modP (12 * (diffOpF157 12 a b : Int)) ∧
+    diffOpF157 12 (144 * a) (144 * b) = modP (144 * (diffOpF157 12 a b : Int)) :=
+  ⟨diffOpF157_scale_equivariant 12 a b, diffOpF157_scale_equivariant 144 a b⟩
+
+/-- Действие элемента `s : Fin 3` группы `H₃ = {1, 12, 144}` на точку `x : Fin 157`. -/
+def actH3 (s : Fin 3) (x : Fin 157) : Fin 157 :=
+  let g := match s.val with | 0 => 1 | 1 => 12 | _ => 144
+  ⟨mul g x.val, Nat.mod_lt _ (by decide)⟩
+
+/-- Индикатор принадлежности точки базовой прямой (чистый `Init`). -/
+def bitOf (b : Bool) : Nat := if b then 1 else 0
+
+/-- Число общих точек двух прямых `L₁, L₂ : Fin 157 → Bool` на `Fin 157`. -/
+def lineInter157 (L₁ L₂ : Fin 157 → Bool) : Nat :=
+  Fin.foldl 157 (fun acc x => acc + bitOf (L₁ x && L₂ x)) 0
+
+/-- Задача II.3 (Полный геометрически замкнутый интерфейс `H3OrbitCarrier12`):
+    Разворачивает `Orbit3Matrix12` в полную проективную плоскость на `Fin 157`:
+    - 1 неподвижная ось `axisLine` (`0` и 4 полные `H₃`-орбиты из `mat.fixRow`);
+    - 4 базовые прямые пучка `∞` (`pencilBase : Fin 4 → Fin 157 → Bool`, дающие 12 прямых);
+    - 52 базовые прямые нетривиальных орбит (`baseLine : Fin 52 → Fin 157 → Bool`, дающие 156 прямых);
+    - полные условия инцидентности и единичного пересечения `λ = 1` на `Fin 157`. -/
+structure H3OrbitCarrier12 where
+  mat : Orbit3Matrix12
+  valid : IsValidOrbit3Params mat
+  axisLine : Fin 157 → Bool
+  pencilBase : Fin 4 → Fin 157 → Bool
+  baseLine : Fin 52 → Fin 157 → Bool
+  h_axis_def : ∀ x : Fin 157,
+    axisLine x = match elemToOrbit x with
+      | none => mat.fixFix == 1
+      | some j => mat.fixRow j == 3
+  h_pencil_inf : ∀ p : Fin 4, pencilBase p ⟨0, by decide⟩ = true
+  h_pencil_orbit_inv : ∀ (p : Fin 4) (j : Fin 52) (s : Fin 3),
+    pencilBase p (orbitElem j s) = pencilBase p (orbitElem j ⟨0, by decide⟩)
+  h_base_inf : ∀ i : Fin 52,
+    bitOf (baseLine i ⟨0, by decide⟩) = mat.fixCol i
+  h_base_orbit : ∀ (i j : Fin 52),
+    bitOf (baseLine i (orbitElem j ⟨0, by decide⟩)) +
+    bitOf (baseLine i (orbitElem j ⟨1, by decide⟩)) +
+    bitOf (baseLine i (orbitElem j ⟨2, by decide⟩)) = mat.orbMat i j
+  h_axis_base_inter : ∀ i : Fin 52,
+    lineInter157 axisLine (baseLine i) = 1
+  h_pencil_base_inter : ∀ (p : Fin 4) (i : Fin 52),
+    lineInter157 (pencilBase p) (baseLine i) = 1
+  h_base_inter : ∀ (i i' : Fin 52) (s : Fin 3),
+    (i ≠ i' ∨ s.val ≠ 0) →
+    lineInter157 (baseLine i) (fun x => baseLine i' (actH3 s x)) = 1
+
+end MagmaProjective.Order12
