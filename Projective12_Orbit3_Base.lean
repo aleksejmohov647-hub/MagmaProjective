@@ -176,72 +176,7 @@ theorem orbit3_pencil_rows_binary_disjoint (M : Orbit3Matrix12) (h : IsValidOrbi
 #print axioms orbit3_center_axis_forced
 #print axioms orbit3_pencil_rows_binary_disjoint
 
-/-
-  Projective12_Orbit3_Core48.lean
-  Блок 2: Двойственная редукция по 4 орбитам неподвижной прямой L_∞,
-  ортогональность центра и оси, точные тактические уравнения аффинного ядра 48 × 48
-  (вес строки/столбца 12; профиль: 1 двойка, 10 единиц, 37 нулей;
-  пересечение внутри пучка = 2, между пучками = 3).
-  Pure Lean 4 (`Init` only, zero `Mathlib`).
--/
-
-import Projective12_Orbit3_Base
-
-namespace MagmaProjective.Order12
-
-/-- Теорема 2.1 (Бинарность и попарная дизъюнктность 4 орбит точек на неподвижной прямой `L_∞`):
-    Для любой орбиты точек `j` с `M.fixRow j = 3`:
-    1) Все элементы столбца `j` принадлежат `{0, 1}` (`M.orbMat i j ≤ 1`), а их сумма равна `12`.
-    2) Для двух различных орбит точек `j ≠ j'` на `L_∞` (`M.fixRow j = 3`, `M.fixRow j' = 3`)
-       их столбцы не пересекаются (`M.orbMat i j * M.orbMat i j' = 0` для всех `i`). -/
-theorem orbit3_axis_cols_binary_disjoint (M : Orbit3Matrix12) (h : IsValidOrbit3Params M) :
-    (∀ j : Fin 52, M.fixRow j = 3 →
-      sum52 (fun i => M.orbMat i j) = 12 ∧ ∀ i : Fin 52, M.orbMat i j ≤ 1) ∧
-    (∀ j j' : Fin 52, j ≠ j' → M.fixRow j = 3 → M.fixRow j' = 3 →
-      ∀ i : Fin 52, M.orbMat i j * M.orbMat i j' = 0) := by
-  obtain ⟨_, _, _, h_colw, _, h_colself, _, h_colinter⟩ := h
-  refine ⟨?_, ?_⟩
-  · intro j hrj
-    have hw := h_colw j
-    have hs := h_colself j
-    rw [hrj] at hw hs
-    have hdiv : (3 : Nat) / 3 = 1 := rfl
-    rw [hdiv] at hs
-    have hsum0 : sum52 (fun i => M.orbMat i j * (M.orbMat i j - 1)) = 0 := by omega
-    have hall0 := (sum52_eq_zero_iff _).mp hsum0
-    have h3sum : 3 * sum52 (fun i => M.orbMat i j) = 3 * 12 := by
-      calc 3 * sum52 (fun i => M.orbMat i j)
-          = (3 + 3 * sum52 (fun i => M.orbMat i j)) - 3 :=
-              (Nat.add_sub_cancel_left 3 (3 * sum52 (fun i => M.orbMat i j))).symm
-        _ = 39 - 3 := by rw [hw]
-        _ = 3 * 12 := rfl
-    have hsum12 : sum52 (fun i => M.orbMat i j) = 12 :=
-      Nat.eq_of_mul_eq_mul_left (by decide : 0 < 3) h3sum
-    refine ⟨hsum12, fun i => ?_⟩
-    have hi0 := hall0 i
-    have hle2 := M.h_orbMat_val i j
-    match hval : M.orbMat i j with
-    | 0 => decide
-    | 1 => decide
-    | 2 => rw [hval] at hi0; contradiction
-    | _ + 3 => omega
-  · intro j j' hne hrj hrj' i
-    have hinter := h_colinter j j' hne
-    rw [hrj, hrj'] at hinter
-    have hdiv : (3 : Nat) / 3 = 1 := rfl
-    rw [hdiv] at hinter
-    have hsum0 : sum52 (fun r => M.orbMat r j * M.orbMat r j') = 0 := by omega
-    exact ((sum52_eq_zero_iff _).mp hsum0) i
-
-/-- Геометрическое условие ортогональности центра `∞` и оси `L_∞`:
-    прямая пучка `∞` (`fixCol i = 1`) уже пересекает `L_∞` в точке `∞` (`fixFix = 1`),
-    поэтому не содержит точек из орбит оси `L_∞` (`fixRow j = 3 → orbMat i j = 0`). -/
-def IsCenterAxisOrthogonal (M : Orbit3Matrix12) : Prop :=
-  ∀ i j : Fin 52, M.fixCol i = 1 → M.fixRow j = 3 → M.orbMat i j = 0
-
-/-- Канонический минор `48 × 48` (индексы `4..51` по строкам и столбцам при фиксации
-    `0..3` на пучок `∞` и ось `L_∞`). -/
-def extractAffineCore48 (M : Orbit3Matrix12) : Fin 48 → Fin 48 → Nat :=
+ (M : Orbit3Matrix12) : Fin 48 → Fin 48 → Nat :=
   fun r c => M.orbMat ⟨r.val + 4, by omega⟩ ⟨c.val + 4, by omega⟩
 
 /-- Структура чистого аффинного ядра `48 × 48` (отвечающего `48` аффинным орбитам прямых
