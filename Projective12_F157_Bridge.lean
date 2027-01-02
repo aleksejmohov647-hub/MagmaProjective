@@ -549,5 +549,114 @@ theorem test_rup_mirror_rejected :
     stepLrat testMirrorDB (.add 2 cm2 h01) = none := by
   decide
 
+theorem evalDB_get_some {assign : Nat → Bool} {db : ClauseDB} {hid : Nat} {hc : Clause}
+    (hdb : evalDB assign db = true)
+    (hslot : db.getD hid none = some hc) :
+    evalClause assign hc = true := by
+  unfold evalDB at hdb
+  rw [Array.all_eq_true] at hdb
+  by_cases h_lt : hid < db.size
+  · rw [Array.getD, dif_pos h_lt] at hslot
+    have h_all := hdb ⟨hid, h_lt⟩
+    rw [hslot] at h_all
+    exact h_all
+  · rw [Array.getD, dif_neg h_lt] at hslot
+    cases hslot
+
+theorem checkClauseStatus_unit {assign : Nat → Bool} {falsified : List Int}
+    (hf : AllFalse assign falsified) :
+    ∀ (c : Clause) (acc : Option Int) (u : Int),
+      checkClauseStatus falsified c acc = .unit u →
+      (evalClause assign c = true ∨ (∃ a, acc = some a ∧ evalLit assign a = true)) →
+      (∀ a, acc = some a → a ≠ u → evalLit assign a = false) →
+      evalLit assign u = true
+  | [], none, u, h, _, _ => by simp [checkClauseStatus] at h
+  | [], some a, u, h, h_or, _ => by
+    simp only [checkClauseStatus, UnitStatus.unit.injEq] at h
+    subst u
+    rcases h_or with hc | ⟨a', ha', ht⟩
+    · simp [evalClause] at hc
+    · cases ha'; exact ht
+  | l :: ls, acc, u, h, h_or, h_acc_false => by
+    unfold checkClauseStatus at h
+    split at h
+    · cases h
+    · split at h
+      · cases h
+      · split at h
+        · rename_i _ _ h_in
+          have hl_false : evalLit assign l = false := hf l (containsLit_iff.mp h_in)
+          have h_or' : evalClause assign ls = true ∨ (∃ a, acc = some a ∧ evalLit assign a = true) := by
+            rcases h_or with hc | h_ex
+            · unfold evalClause at hc
+              rw [List.any_cons, hl_false, Bool.false_or] at hc
+              exact Or.inl hc
+            · exact Or.inr h_ex
+          exact checkClauseStatus_unit hf ls acc u h h_or' h_acc_false
+        · cases acc with
+          | none =>
+            dsimp at h
+            have h_or' : evalClause assign ls = true ∨ (∃ a, some l = some a ∧ evalLit assign a = true) := by
+              rcases h_or with hc | ⟨_, ha, _⟩
+              · unfold evalClause at hc
+                rw [List.any_cons, Bool.or_eq_true] at hc
+                rcases hc with hl | hls
+                · exact Or.inr ⟨l, rfl, hl⟩
+                · exact Or.inl hls
+              · cases ha
+            refine checkClauseStatus_unit hf ls (some l) u h h_or' ?_
+            intro a ha hne
+            cases ha
+            exact absurd rfl hne
+          | some a =>
+            dsimp at h
+            split at h
+            · rename_i h_eq
+              have ha_eq_l : a = l := beq_iff_eq.mp h_eq
+              subst l
+              have h_or' : evalClause assign ls = true ∨ (∃ x, some a = some x ∧ evalLit assign x = true) := by
+                rcases h_or with hc | h_ex
+                · unfold evalClause at hc
+                  rw [List.any_cons, Bool.or_eq_true] at hc
+                  rcases hc with hl | hls
+                  · exact Or.inr ⟨a, rfl, hl⟩
+                  · exact Or.inl hls
+                · exact Or.inr h_ex
+              exact checkClauseStatus_unit hf ls (some a) u h h_or' h_acc_false
+            · cases h
+
+theorem runHints_unsat {assign : Nat → Bool} {db : ClauseDB}
+    (hdb : evalDB assign db = true) :
+    ∀ (hints : List Nat) (falsified : List Int),
+      AllFalse assign falsified →
+      runHints db falsified hints = true → False
+  | [], _, _, h => by simp [runHints] at h
+  | hid :: rest, falsified, hf, h => by
+    unfold runHints at h
+    split at h
+    · cases h
+    · rename_i hc h_slot
+      have h_hc_true : evalClause assign hc = true := evalDB_get_some hdb h_slot
+      split at h
+      · rename_i h_conf
+        have h_hc_false := checkClauseStatus_conflict hf hc h_conf
+        rw [h_hc_true] at h_hc_false
+        cases h_hc_false
+      · rename_i u h_unit
+        have hu_ne0 : u ≠ 0 :=
+          checkClauseStatus_unit_ne_zero hc none u (fun _ ha => by cases ha) h_unit
+        have hu_true : evalLit assign u = true :=
+          checkClauseStatus_unit hf hc none u h_unit (Or.inl h_hc_true) (fun _ ha => by cases ha)
+        have h_negu_false : evalLit assign (negLit u) = false :=
+          evalLit_neg_eq_false hu_ne0 hu_true
+        have hf' : AllFalse assign (negLit u :: falsified) := by
+          intro x hx
+          simp only [List.mem_cons] at hx
+          rcases hx with rfl | hx_old
+          · exact h_negu_false
+          · exact hf x hx_old
+        exact runHints_unsat hdb rest (negLit u :: falsified) hf' h
+      · cases h
+
 end MagmaProjective.Lrat
 
