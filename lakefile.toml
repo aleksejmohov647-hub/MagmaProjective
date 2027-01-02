@@ -25,3 +25,6 @@ name = "Magma_Clifford_Bridge"
 
 [[lean_lib]]
 name = "Projective12_Orbit3_Base"
+
+[[lean_lib]]
+name = "Projective12_F157_Bridge"
