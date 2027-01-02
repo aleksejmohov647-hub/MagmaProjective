@@ -192,6 +192,7 @@ theorem universal_diffShell_latin_square (q : Nat) :
       rw [hsub, Int.sub_emod, hmul, ← Int.sub_emod]
       simp
     exact eq_of_sub_emodN_zero q a₁ a₂ ha₁ ha₂ hdiff
+
 /-! ==========================================================================
     III. КОНСТРУКТИВНАЯ ТЕОРЕМА О 3-ОРБИТЕ ФРОБЕНИУСА И ОБСТРУКЦИИ ЗИНГЕРА
     ========================================================================== -/
@@ -216,9 +217,7 @@ private theorem powModN_add (q base a b : Nat) :
     rw [Nat.add_succ]
     dsimp only [powModN]
     rw [ih, Nat.mul_mod ((powModN q base a * powModN q base m) % shellSize q) base,
-        Nat.mod_mod, ← Nat.mul_mod, Nat.mul_assoc,
-        Nat.mul_mod (powModN q base a) (powModN q base m * base),
-        powModN_mod_self, ← Nat.mul_mod]
+        Nat.mod_mod, ← Nat.mul_mod, Nat.mul_assoc]
 
 private theorem powModN_mul (q base a b : Nat) :
     powModN q base (a * b) = powModN q (powModN q base a) b := by
@@ -380,7 +379,7 @@ theorem singer_frobenius_structure (q : Nat) :
     · rw [hlast, Nat.mod_self] at heq
       have h0 : i.val = 0 := heq
       rw [h0] at hlast
-      have hpos : 0 < shellSize q := shellSize_pos q
+      unfold shellSize at hlast
       omega
     · have hmod : (i.val + 1) % shellSize q = i.val + 1 :=
         Nat.mod_eq_of_lt (by omega)
@@ -400,7 +399,9 @@ theorem singer_frobenius_structure (q : Nat) :
     rw [hcast, modN_of_nat] at hmul_left
     exact hmul_left
   · intro j
-    rw [Nat.mul_add, Nat.mul_one, ← Nat.add_mod (q * j) q (shellSize q),
-        Nat.mod_mod (q * j) (shellSize q), Nat.add_mod (q * j) q (shellSize q)]
+    rw [Nat.mul_add, Nat.mul_one,
+        Nat.add_mod (q * j) q (shellSize q),
+        Nat.add_mod (q * j % shellSize q) q (shellSize q),
+        Nat.mod_mod (q * j) (shellSize q)]
 
 end MagmaProjective
