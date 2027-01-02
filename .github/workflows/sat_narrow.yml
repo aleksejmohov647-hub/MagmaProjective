@@ -12,7 +12,7 @@ jobs:
       - name: Install CaDiCaL
         run: sudo apt-get update && sudo apt-get install -y cadical
 
-      - name: Incremental Extension from K=13 + Lex-Ordered K=14..16
+      - name: Incremental Extension from K=13
         run: |
           python3 - << 'EOF'
           import subprocess, time
@@ -25,7 +25,6 @@ jobs:
           orbits = [[r, (12 * r) % P, (144 * r) % P] for r in reps]
           mults = [1, 12, 144]
 
-          # Проверенный каркас K = 13 из прошлого запуска (23.88s)
           SEED_13 = [,
  ,
  ,
@@ -38,7 +37,7 @@ jobs:
  ,
  ,
  ,
- ,
+              [1, 9, 19, 50, 59, 61, 88, 92, 94, 101, 112, 116, 130]
           ]
 
           def run_sat(K, seed_lines, timeout_sec=45, mode="--sat"):
@@ -118,13 +117,11 @@ jobs:
                               inter_ab.append(z)
                           add_exact_1(inter_ab)
 
-              # Фиксация seed-строк (если заданы)
               for a, line in enumerate(seed_lines):
                   s_line = set(line)
                   for x in range(1, P):
                       clauses.append([var_pt(a, x) if x in s_line else -var_pt(a, x)])
 
-              # Распределение оставшихся строк по 4 точкам оси L_inf
               for a in range(len(seed_lines), K):
                   axis_idx = a // 3 if a < 12 else (a - 12) % 4
                   clauses.append([var_pt(a, orbits[axis_idx][0])])
@@ -154,7 +151,6 @@ jobs:
                   return res_lines
               return None
 
-          # 1. Инкрементальное наращивание SEED_13 -> 14 -> 15 -> 16 -> 17
           cur = list(SEED_13)
           for target_k in (14, 15, 16, 17):
               nxt = run_sat(target_k, cur, timeout_sec=20, mode="")
@@ -162,7 +158,6 @@ jobs:
                   break
               cur = nxt
 
-          # 2. Глобальный поиск для K = 14 и K = 15 без фиксированного seed
           for gk in (14, 15):
               run_sat(gk, [], timeout_sec=45, mode="--sat")
           EOF
