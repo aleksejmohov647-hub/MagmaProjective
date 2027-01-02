@@ -7,6 +7,8 @@
   Pure Lean 4 (`Init` only, zero `Mathlib`).
 -/
 
+import Projective12_Orbit3_Base
+
 import SkewMagma_ProjectiveOrder
 
 namespace MagmaProjective.Order12
