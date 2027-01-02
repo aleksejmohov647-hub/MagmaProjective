@@ -852,7 +852,7 @@ theorem test_rup_valid_unsat :
 -- ИСПРАВЛЕНИЕ ТЕСТА LRAT И ЗАКРЫТИЕ ПРОСТРАНСТВА ИМЁН LRAT
 -- ============================================================================
 
-#eval! IO.println s!"TEST_LRAT_SOUND_VALID_UNSAT: {verifyProof testValidDB [LratStep.add 3 [1] [], LratStep.del [], LratStep.add 4 [] [2, 3]]}"
+#eval! IO.println s!"TEST_LRAT_SOUND_VALID_UNSAT: {verifyProof testValidDB [LratStep.add 3, LratStep.del [], LratStep.add 4 [] [2, 3]]}"
 
 end MagmaProjective.Lrat
 
@@ -882,14 +882,7 @@ theorem mod157_mul12_sub_right (a y : Int) :
 theorem mod157_toNat_eq_zero_iff (z : Int) :
     (z % 157).toNat = 0 ↔ z % 157 = 0 := by
   have h0 : 0 ≤ z % 157 := Int.emod_nonneg z (by decide)
-  constructor
-  · intro h
-    have h1 := congrArg Int.ofNat h
-    rw [Int.ofNat_toNat, Int.max_eq_left h0] at h1
-    exact h1
-  · intro h
-    rw [h]
-    rfl
+  omega
 
 /-- Аналитическое тождество ассоциатора в `diffOpF157 12` (Задача IV.1):
     `(a ⊖₁₂ b) ⊖₁₂ c = a ⊖₁₂ (b ⊖₁₂ c)` тогда и только тогда, когда `a ≡ c (mod 157)`. -/
@@ -918,7 +911,7 @@ theorem assocDefect12_eq_zero_iff (a b c : Nat) :
     rw [mod157_mul12_sub_right]
     congr 1
     omega
-  rw [mod157_mul12_sub_left, mod157_mul12_sub_right, hlhs, hrhs]
+  rw [Int.mul_emod, Int.sub_emod, hlhs, hrhs, ← Int.sub_emod, ← Int.mul_emod]
   have hdiff :
       12 * ((144 * (a : Int) - 144 * (b : Int) - 12 * (c : Int)) -
             (12 * (a : Int) - 144 * (b : Int) + 144 * (c : Int))) =
