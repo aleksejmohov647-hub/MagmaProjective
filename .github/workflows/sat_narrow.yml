@@ -55,13 +55,10 @@ jobs:
                   clauses.append([-s[n][k + 1]])
 
               for a in range(K):
-                  # Ось L_inf (орбиты 0..3): 1 точка
                   add_exact_k([var_pt(a, v) for j in range(4) for v in orbits[j]], 1)
-                  # 4 пучка inf: по 3 точки
                   for b in range(4):
                       lits = [var_pt(a, v) for j in range(4 + 12*b, 4 + 12*(b+1)) for v in orbits[j]]
                       add_exact_k(lits, 3)
-                  # Самопересечение |L_a & 12*L_a| == 1
                   inter_self = []
                   for x in range(1, P):
                       y = (12 * x) % P
@@ -70,11 +67,9 @@ jobs:
                       clauses.extend([[-va, -vb, z], [-z, va], [-z, vb]])
                       inter_self.append(z)
                   add_exact_k(inter_self, 1)
-                  # Не более 2 точек на орбите
                   for orb in orbits:
                       clauses.append([-var_pt(a, orb[0]), -var_pt(a, orb[1]), -var_pt(a, orb[2])])
 
-              # Взаимное пересечение |L_a & (12^s * L_b)| == 1 для a < b, s in {0,1,2}
               for a in range(K):
                   for b in range(a + 1, K):
                       for g in mults:
@@ -87,8 +82,6 @@ jobs:
                               inter_ab.append(z)
                           add_exact_k(inter_ab, 1)
 
-              # Symmetry breaking: на первой прямой ось = r_0 (точка 1),
-              # на первых min(K, 4) прямых фиксируем разные орбиты оси
               for a in range(min(K, 4)):
                   clauses.append([var_pt(a, orbits[a][0])])
 
@@ -112,6 +105,6 @@ jobs:
                       diffs = set((12 * (u - v)) % P for u in La for v in La if u != v)
                       print(f"  L[{a}] (cov={len(diffs)}/156): {La}")
 
-          for K in:
+          for K in (2, 3, 4, 6, 8):
               solve_k(K)
           EOF
