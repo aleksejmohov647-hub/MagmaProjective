@@ -1,4 +1,4 @@
-name: SAT Barrier K13 q12
+name: SAT Barrier K16-24 q12
 on:
   workflow_dispatch:
   push:
@@ -12,7 +12,7 @@ jobs:
       - name: Install CaDiCaL
         run: sudo apt-get update && sudo apt-get install -y cadical
 
-      - name: Solve Barrier K=13 with Point-Degree <= 12
+      - name: Solve K = 16, 20, 24 in SAT-focused mode
         run: |
           python3 - << 'EOF'
           import subprocess, time
@@ -25,7 +25,7 @@ jobs:
           orbits = [[r, (12 * r) % P, (144 * r) % P] for r in reps]
           mults = [1, 12, 144]
 
-          def solve_k(K, timeout_sec=180):
+          def solve_k(K, timeout_sec=110):
               clauses = []
               top_var = K * 156
 
@@ -37,10 +37,9 @@ jobs:
                   top_var += 1
                   return top_var
 
-              # Компактный ladder-encoding для sum(lits) == 1 (O(n) вместо O(n*k))
               def add_exact_1(lits):
                   n = len(lits)
-                  clauses.append(list(lits)) # хотя бы 1
+                  clauses.append(list(lits))
                   s = [new_var() for _ in range(n - 1)]
                   clauses.append([-lits[0], s[0]])
                   for i in range(1, n - 1):
@@ -49,7 +48,6 @@ jobs:
                       clauses.append([-s[i-1], -lits[i]])
                   clauses.append([-s[n-2], -lits[n-1]])
 
-              # Последовательный счётчик для sum(lits) == k (при k = 3) или <= k (при k = 12)
               def add_card(lits, k, exact=True):
                   n = len(lits)
                   if k >= n:
@@ -72,13 +70,10 @@ jobs:
                   clauses.append([-s[n][k + 1]])
 
               for a in range(K):
-                  # Ось L_inf (12 точек): ровно 1 точка
                   add_exact_1([var_pt(a, v) for j in range(4) for v in orbits[j]])
-                  # 4 пучка inf (по 36 точек): ровно по 3 точки
                   for b in range(4):
                       lits = [var_pt(a, v) for j in range(4 + 12*b, 4 + 12*(b+1)) for v in orbits[j]]
                       add_card(lits, 3, True)
-                  # Самопересечение |L_a & 12*L_a| == 1
                   inter_self = []
                   for x in range(1, P):
                       y = (12 * x) % P
@@ -87,18 +82,14 @@ jobs:
                       clauses.extend([[-va, -vb, z], [-z, va], [-z, vb]])
                       inter_self.append(z)
                   add_exact_1(inter_self)
-                  # Не более 2 точек на орбите
                   for orb in orbits:
                       clauses.append([-var_pt(a, orb[0]), -var_pt(a, orb[1]), -var_pt(a, orb[2])])
 
-              # Исправленное двойственное условие: через КАЖДУЮ точку x in {1..156}
-              # проходит не более 12 прямых из K 3-орбит (учитывая все 3 сдвига)
               if K * 3 > 12:
                   for x in range(1, P):
                       pt_lits = [var_pt(a, (g * x) % P) for a in range(K) for g in mults]
                       add_card(pt_lits, 12, False)
 
-              # Взаимное пересечение |L_a & (12^s * L_b)| == 1
               for a in range(K):
                   for b in range(a + 1, K):
                       for g in mults:
@@ -111,13 +102,9 @@ jobs:
                               inter_ab.append(z)
                           add_exact_1(inter_ab)
 
-              # Жёсткое разрушение симметрии для K = 13:
-              # Первые 12 орбит прямых распределены по 3 на каждую из 4 орбит оси,
-              # 13-я прямая (a=12) лежит на первой орбите оси (r_0 = 1)
-              for a in range(min(K, 12)):
-                  clauses.append([var_pt(a, orbits[a // 3][0])])
-              if K >= 13:
-                  clauses.append([var_pt(12, orbits[0][0])])
+              # Равномерное распределение K прямых по 4 точкам оси L_inf (по K/4 на каждую)
+              for a in range(K):
+                  clauses.append([var_pt(a, orbits[a % 4][0])])
 
               fname = f"barrier_k{K}.cnf"
               with open(fname, "w") as f:
@@ -126,7 +113,7 @@ jobs:
                       f.write(" ".join(map(str, c)) + " 0\n")
 
               t0 = time.time()
-              res = subprocess.run(["cadical", "-q", "-t", str(timeout_sec), fname], capture_output=True, text=True)
+              res = subprocess.run(["cadical", "--sat", "-q", "-t", str(timeout_sec), fname], capture_output=True, text=True)
               dt = time.time() - t0
               lines = res.stdout.splitlines()
               status = next((ln for ln in lines if ln.startswith("s ")), "s UNKNOWN (TIMEOUT)")
@@ -136,10 +123,18 @@ jobs:
                   for ln in lines:
                       if ln.startswith("v "):
                           vals.update(int(t) for t in ln.split()[1:] if int(t) > 0)
+                  covs = []
                   for a in range(K):
-                      La = sorted([x for x in range(1, P) if var_pt(a, x) in vals])
-                      print(f"  L[{a}] = {La}")
+                      La = [x for x in range(1, P) if var_pt(a, x) in vals]
+                      diffs = set((12 * (u - v)) % P for u in La for v in La if u != v)
+                      covs.append(len(diffs))
+                  print(f"  min_cov={min(covs)}/156, max_cov={max(covs)}/156, L[0]={sorted([x for x in range(1, P) if var_pt(0, x) in vals])}")
+                  return True
+              return False
 
-          solve_k(13, timeout_sec=180)
+          for K in (16, 20, 24):
+              if not solve_k(K, timeout_sec=110):
+                  break
           EOF
+
 
