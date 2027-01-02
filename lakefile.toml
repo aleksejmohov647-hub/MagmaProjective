@@ -22,3 +22,6 @@ name = "BuildAll"
 
 [[lean_lib]]
 name = "Magma_Clifford_Bridge"
+
+[[lean_lib]]
+name = "Projective12_Orbit3_Base"
